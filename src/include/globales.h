@@ -63,6 +63,7 @@ extern double
     GLOBAL_periodo_muestreo_tbejecutar; // se usa para ejecutar los comandos en la tabla tbcmd
 extern double GLOBAL_periodo_muestreo_tbcambios; // se usa para detectar cambios en la configuracion
 extern double GLOBAL_periodo_revision_alarmas;
+extern double GLOBAL_periodo_lectura_general;
 extern double GLOBAL_ultima_revision_alarmas;
 
 extern string GLOBAL_dbext_direccion;

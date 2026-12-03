@@ -11,6 +11,7 @@
 #include "include/repository_support.h"
 #include "include/INIReader.h"
 #include "include/startup_console.h"
+#include "include/sampling_period.h"
 
 using namespace std;
 
@@ -31,6 +32,7 @@ int loadconfigdb() {
         return -1;
     }
 
+    GLOBAL_periodo_lectura_general = 0;
     std::set<std::string> sections = reader.GetSections();
     for (std::set<std::string>::iterator sectionsIt = sections.begin();
          sectionsIt != sections.end(); sectionsIt++) {
@@ -52,6 +54,16 @@ int loadconfigdb() {
         GLOBAL_periodoext_muestreo_tbejecutar =
             cast_string_to_double(reader.Get(*sectionsIt, "periodoext_muestreo_tbejecutar", "5"));
 
+        const auto read_period = reader.Get(*sectionsIt, "periodo_lectura_general", "__absent__");
+        if (read_period != "__absent__") {
+            try {
+                GLOBAL_periodo_lectura_general = parse_read_period(read_period);
+            } catch (const std::invalid_argument &e) {
+                logger_loadconfig.registrarError(std::string("Invalid periodo_lectura_general: ") +
+                                                 e.what());
+                return -1;
+            }
+        }
         GLOBAL_picos_tags = reader.Get(*sectionsIt, "picos_tags", "");
         GLOBAL_replicacion_inicial_id =
             reader.GetInteger(*sectionsIt, "replicacion_inicial_id", -1);
@@ -150,6 +162,9 @@ int loadconfigdb() {
     if (GLOBAL_habilitar_acceso_externo)
         startup_row("Ordenes externas", startup_seconds(GLOBAL_periodoext_muestreo_tbejecutar));
     startup_row("Revisar configuracion", startup_seconds(GLOBAL_periodo_muestreo_tbcambios));
+    startup_row("Lectura general", GLOBAL_periodo_lectura_general > 0
+                                       ? startup_seconds(GLOBAL_periodo_lectura_general)
+                                       : "Por tag / periodo heredado");
     startup_row("Historico (minimo)", startup_seconds(GLOBAL_periodo_minimo_escritura_tbvalores));
     return 1;
 }

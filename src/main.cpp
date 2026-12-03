@@ -57,6 +57,7 @@ std::atomic<bool> GLOBAL_EJECUTARHILOS{true};
 std::atomic<bool> GLOBAL_stop_requested{false};
 std::recursive_mutex GLOBAL_command_mutex;
 uint32_t G_modbus_timeout = 90000;
+double GLOBAL_periodo_lectura_general = 0;
 //////////////////// Correccion.
 
 ///////////////////
