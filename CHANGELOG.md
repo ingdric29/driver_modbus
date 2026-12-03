@@ -4,6 +4,17 @@ Este historial distingue funciones disponibles de propuestas pendientes.
 La versión de producto sigue el formato MAYOR.MENOR.PARCHE. La versión 1 del
 protocolo JSON del monitor es independiente de la versión del producto.
 
+## Muestreo independiente del histórico — 2026-12-03
+
+- Lectura Modbus TCP/RTU y Siemens: prioridad de periodo_lectura del tag, general
+  de configdb.cfg y período heredado. Columnas/configuración ausentes compatibles.
+- Instantáneos por secuencia válida nueva; histórico conserva max(periodo,mínimo),
+  registrable, solocambios y ventanas existentes. Monitor muestra ambos intervalos.
+- Migración explícita con respaldo privado, vista preservada y columna nullable;
+  el instalador no altera bases ni configuración productiva.
+- Validación mixta, mínimo de 5 s, recarga, fallos, alarmas y correo.
+  [Guía e informes de las cinco etapas](docs/muestreo_lectura.md).
+
 ## Aislamiento y diagnóstico de lecturas Modbus — 2026-12-03
 
 - Las lecturas pospuestas por reconexión conservan su vencimiento y se atienden

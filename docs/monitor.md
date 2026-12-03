@@ -206,3 +206,11 @@ El error se captura inmediatamente tras libmodbus, antes de convertir valores o
 registrar mensajes. Se limpia el diagnóstico al obtener una muestra válida.
 `Modbus PREFETCH` identifica fallos del rango/consulta agrupada sin atribuir
 incorrectamente el fallo a un tag todavía no comprobado individualmente.
+
+## Lectura e histórico independientes
+
+LEC.s/period_s indican lectura efectiva, que gobierna antigüedad. HIST.s es el
+intervalo histórico programado con el mínimo global; no cuenta muestras por
+segundo ni garantiza una fila cuando solocambios la suprime. El origen del período
+es tag/general/legacy; configurado y mínimo aplicado se distinguen en JSON.
+Ver [guía](muestreo_lectura.md). Alarmas conservan su propio período de evaluación.

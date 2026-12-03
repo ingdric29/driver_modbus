@@ -2,6 +2,9 @@
 import os, pathlib, socket, subprocess, sys, tempfile, time, json
 from smtp_fixture import Server, certificate
 ALARMS = "--alarms-events" in sys.argv[3:]
+SAMPLING = "--sampling" in sys.argv[3:] or "--sampling-legacy-schema" in sys.argv[3:]
+SAMPLING_LEGACY = "--sampling-legacy-schema" in sys.argv[3:]
+import sampling_profile
 root=pathlib.Path(__file__).resolve().parents[1]
 binary=pathlib.Path(sys.argv[1]).resolve()
 fixture_binary=pathlib.Path(sys.argv[2]).resolve()
@@ -81,7 +84,11 @@ INSERT INTO tbdefeventos VALUES
 (5,1,'Siemens_S7_1200','real',0,'invalid','invalid');
 CREATE TABLE tbhistoeventos(id INT AUTO_INCREMENT PRIMARY KEY,id_defeventos INT,fechatiempo DATETIME,tiempo DATETIME,concentrador TEXT,nombredispositivo TEXT,tag TEXT,bit1 INT,mensaje TEXT);
 """
+        if SAMPLING:
+            setup += sampling_profile.setup(mbport, SAMPLING_LEGACY)
         sql(setup)
+        if SAMPLING and not SAMPLING_LEGACY:
+            sampling_profile.migration_test(base, sql, env, port, root)
         (base/'run').mkdir()
         (base/'configdb.cfg').write_text(f'''[DATABASE]
 db_direccion=127.0.0.1
@@ -95,6 +102,10 @@ periodo_minimo_escritura_tbvalores=0.1
 periodo_muestreo_tbejecutar=1
 periodo_muestreo_tbcambios=1
 ''')
+        if SAMPLING:
+            config=base/'configdb.cfg'
+            config.write_text(config.read_text().replace('periodo_minimo_escritura_tbvalores=0.1',
+                'periodo_minimo_escritura_tbvalores='+('5' if SAMPLING_LEGACY else '0.5'))+'\nperiodo_lectura_general=0.1\n')
         if ALARMS:
             with (base/'configdb.cfg').open('a') as cfg:
                 cfg.write(f"\nperiodo_revision_alarmas=0.1\nGLOBAL_periodo_revision_eventos=1\nsmtp_from=sender@example.invalid\nsmtp_usuario=fixture-user\nsmtp_pass=fixture-secret\nsmtp_servidor=smtps://127.0.0.1:{smtp.port}\n")
@@ -103,6 +114,9 @@ periodo_muestreo_tbcambios=1
         output=open(base/'driver.log','w')
         driver=subprocess.Popen([str(binary)],cwd=base/'run',env=env,stdout=output,stderr=output)
         prefix='USE driver_s7_fixture; '
+        if SAMPLING:
+            sampling_profile.run(base, sql, until, prefix, peer, driver, viewer, binary, env, SAMPLING_LEGACY)
+            sys.exit(0)
         if ALARMS:
             def command(c):
                 peer.stdin.write(c+'\n'); peer.stdin.flush()

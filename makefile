@@ -79,6 +79,7 @@ test: all test-snap7 test-local
 	CPPFLAGS='$(CPPFLAGS)' LDFLAGS='$(LDFLAGS) $(LIBS)' bash tests/run_email_test.sh
 	python3 tests/test_mailcheck.py
 	python3 tests/test_monitor_client.py
+	python3 tests/test_sampling_migration.py
 	python3 tests/test_startup_without_license.py "$(abspath $(TARGET))"
 .PHONY: test-snap7
 $(BUILD_DIR)/tests/test_s7_transport: tests/test_s7_transport.cpp tests/s7_fixture.h src/s7_transport.cpp src/include/s7_transport.h src/include/retry_backoff.h $(BUILD_DIR)/$(SNAP7_WRAPPER:.cpp=.o) $(SNAP7_LIBRARY)
@@ -111,6 +112,8 @@ dist: all
 test-s7-sql: all $(BUILD_DIR)/tests/local_fixture
 	python3 tests/test_s7_sql.py "$(abspath $(TARGET))" "$(abspath $(BUILD_DIR)/tests/local_fixture)"
 	python3 tests/test_s7_sql.py "$(abspath $(TARGET))" "$(abspath $(BUILD_DIR)/tests/local_fixture)" --alarms-events
+	python3 tests/test_s7_sql.py "$(abspath $(TARGET))" "$(abspath $(BUILD_DIR)/tests/local_fixture)" --sampling
+	python3 tests/test_s7_sql.py "$(abspath $(TARGET))" "$(abspath $(BUILD_DIR)/tests/local_fixture)" --sampling-legacy-schema
 
 .PHONY: test-command-sql
 test-command-sql: all

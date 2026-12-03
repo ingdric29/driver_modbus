@@ -28,6 +28,11 @@ la validación de operación en la Raspberry corresponde a la instalación local
 Siguen pendientes el límite de seis decimales y `configdb.example.cfg`.
 No ejecutar pruebas SQL de integración sobre producción.
 
+El muestreo SQL puede separarse del histórico mediante `periodo_lectura` por tag
+y `periodo_lectura_general` en configuración. El mínimo histórico se conserva.
+Ver [migración respaldada, activación y validación](docs/muestreo_lectura.md).
+Sin overrides se mantiene la selección de período anterior.
+
 ## Ramas y alcance
 
 La incorporación Siemens S7 permite adquisición local de DB sin SQL:

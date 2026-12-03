@@ -275,3 +275,13 @@ transiciones, espera progresiva, recuperación automática y parada.
 `test_read_recovery.cpp` verifica con reloj explícito que una omisión conserva
 el vencimiento, aplica espera de 100 ms, y que los fallos progresan hasta 30 s y
 se reinician al éxito. El test enlazado comprueba errno/excepción TCP y RTU.
+
+## Muestreo independiente del histórico
+
+make test-s7-sql agrega --sampling y --sampling-legacy-schema: MariaDB/Snap7/Modbus
+reales temporales, auditoría de instantáneos con microsegundos, overrides/NULL,
+esquema anterior, piso histórico de 5 s, recarga, pérdida de muestras e inválidos.
+El perfil verifica además la herramienta de migración con una vista y respaldo
+privado, hashes, segunda ejecución y restauración de la vista.
+test_sampling_period.cpp cubre prioridades/validación; test_sampling_migration.py
+verifica la transformación conservadora de la vista sin base de datos.
