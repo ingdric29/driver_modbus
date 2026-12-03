@@ -136,8 +136,9 @@ Una excepción Modbus válida termina ese intento de lectura/escritura sin repet
 ni cerrar el enlace. Se conserva el error y no se confirma la orden en SQL. Un
 código de reconocimiento/ocupado tampoco se trata como escritura confirmada.
 Timeouts, desconexiones y errores de protocolo conservan la invalidación y espera
-existentes, incluyendo los tres intentos heredados: no se agrega una política
-nueva de reenvío de escrituras inciertas. Una orden que responde por timeout puede
+del enlace. Las lecturas terminan ese intercambio y se recuperan mediante el
+planificador por tag; las escrituras conservan sus tres intentos heredados. No
+se agrega una política nueva de reenvío de escrituras inciertas. Una orden que responde por timeout puede
 haber sido aplicada por el PLC. Las reglas existentes de repetición de acciones
 de alarma no cambian.
 
@@ -183,3 +184,25 @@ ni de SQL durante el envío. Las instantáneas tienen un límite de 8 MiB y los
 valores de texto publicados se limitan a 256 bytes. El visor limpia caracteres
 de control antes de mostrarlos en la terminal. El socket se elimina al finalizar
 el proceso; el archivo de bloqueo puede permanecer y se reutiliza.
+
+## Fallo de un tag Modbus y lecturas pendientes
+
+`rc=-3` conserva el vencimiento original y vuelve a comprobarse tras 100 ms,
+con prioridad por adquisición más antigua. No se consume un período de 20/900 s
+sin haber intentado la adquisición. Un fallo real del tag aplica espera progresiva
+por variable (1..30 s) antes de otro intento; el período normal también se respeta.
+Durante esa espera conserva ERROR y último dato/edad, no se publica un éxito.
+La espera no deshabilita ni elimina el tag: se recupera automáticamente si responde.
+
+Un registro eliminado sigue mostrando ERROR y deja el dispositivo DEGRADADO.
+Sus errores E siguen contando los intentos fallidos reales; las otras variables
+pueden mantenerse ACTUAL y sus alarmas evaluarse. Alarmas que necesitan el tag
+inválido siguen sin evaluar: no es correcto inventar ese dato para resolverlas.
+
+El detalle del tag incluye el diagnóstico `Modbus READ`: errno, número de excepción
+si existe, texto libmodbus, destino/esclavo, tag, registro, función, operación,
+llamadas de lectura, cantidad, timeout y decisión de mantener/reconectar el enlace.
+El error se captura inmediatamente tras libmodbus, antes de convertir valores o
+registrar mensajes. Se limpia el diagnóstico al obtener una muestra válida.
+`Modbus PREFETCH` identifica fallos del rango/consulta agrupada sin atribuir
+incorrectamente el fallo a un tag todavía no comprobado individualmente.

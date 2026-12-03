@@ -11,6 +11,7 @@
 #include "include/modbus_decode.h"
 #include "include/modbus_transport.h"
 #include "include/register_batch.h"
+#include "include/modbus_read_diagnostic.h"
 #include "include/runtime_control.h"
 #include <cerrno>
 #include <cmath>
@@ -23,15 +24,13 @@ using namespace std;
  * Lee el equipo mediante el enlace Modbus compartido y su caché.
  * Parámetros: ninguno; utiliza el contexto descrito en el encabezado.
  * Retorno: Ninguno (void); el estado se comunica en resultadoleer_rc y los campos del equipo.
- * Efectos: Respeta el bloqueo del enlace y mantiene los reintentos/decodificadores existentes.
+ * Efectos: Respeta el bloqueo del enlace; el planificador recupera lecturas fallidas sin reusar un intercambio incierto.
  */
 void cls_equipos::leer_mbtcp(void) {
     modbus_t *ctx_mbtcp = NULL;
-    bool conectadocondispositivo = true;
-    string mensajedeerror = "";
     int intento = 0;
-    int intentosmax = 3;
-    uint16_t datos[20]; //reserva suficiente espacio para 10 registros long o 20 reg word
+    int intentosmax = 1; // A transport failure ends this exchange; retry via the scheduler.
+    uint16_t datos[20];  //reserva suficiente espacio para 10 registros long o 20 reg word
     uint8_t datos8b[4];
     float valor_float;
     uint64_t valor_long;
@@ -40,6 +39,7 @@ void cls_equipos::leer_mbtcp(void) {
     stringstream ssdatos;
     int rc = -1;
     int read_error = 0;
+    modbus_read_trace() = ModbusReadTrace{};
 
     static_clsnombre_mbtcp = nombre;
     auto lease = ModbusLease::tcp(direccion_ip, puerto);
@@ -49,10 +49,10 @@ void cls_equipos::leer_mbtcp(void) {
              ";reg=" + cast_int_to_string(registro);
 
     if (ctx_mbtcp == NULL) {
-        fprintf(stderr, "[ ERROR ] No se pudo iniciar libmodbus.\n");
-        logger.registrarError("ERROR: No se pudo iniciar libmodbus en: leer_mbtcp() : " +
-                              std::string(__FILE__));
-        conectadocondispositivo = false;
+        const int error = errno ? errno : ENOMEM;
+        descripcionerror = modbus_read_diagnostic(*this, error, "create", G_modbus_timeout);
+        logger.registrarError(descripcionerror);
+        monitor::State::instance().detail(monitor_key, descripcionerror, "MODBUS");
         resultado_leer = false;
         resultadoleer_rc = -1;
         return;
@@ -68,15 +68,15 @@ void cls_equipos::leer_mbtcp(void) {
             resultado_leer = false;
             return;
         }
-        string smsmodbus = string(modbus_strerror(errno));
-        mensajedeerror = "fallo en modbus errno= " + smsmodbus + " ";
-        mensajedeerror += rastro;
-        imprimir_mensaje(mensajedeerror, rojo); //Loggin
-        logger.registrarError("AVISO: Fallo de lectura Modbus TCP." + smsmodbus + " " + rastro);
+        const int error = errno;
+        incrementarerrores();
+        descripcionerror = modbus_read_diagnostic(*this, error, "connect", G_modbus_timeout);
+        logger.registrarError(descripcionerror);
+        monitor::State::instance().detail(monitor_key, descripcionerror, "MODBUS");
         lease.invalidate();
-        conectadocondispositivo = false;
         resultado_leer = false;
-        rc = -1;
+        resultadoleer_rc = -1;
+        return;
     }
 
     // lee los holding registers
@@ -85,8 +85,7 @@ void cls_equipos::leer_mbtcp(void) {
     cantidad1 = std::max(1, std::min(cantidad1, 20));
     //modbus_set_response_timeout(ctx_mbtcp, 0, 200000);
 
-    while ((intento < intentosmax) && driver_running() && (rc == -1) &&
-           (conectadocondispositivo == true)) {
+    while ((intento < intentosmax) && driver_running() && (rc == -1)) {
 
         intento++;
 
@@ -280,7 +279,8 @@ void cls_equipos::leer_mbtcp(void) {
         // ============================================================
 
         if (funcion.compare("cs") == 0) {
-            rc = modbus_read_bits(ctx_mbtcp, registro, 1, datos8b);
+            rc = capture_modbus_read(modbus_read_bits(ctx_mbtcp, registro, 1, datos8b), 1, registro,
+                                     1);
             snprintf(buffer, sizeof(buffer), "%i", datos8b[0]);
             memcpy(datos, datos8b, 4);
         }
@@ -290,12 +290,13 @@ void cls_equipos::leer_mbtcp(void) {
         // ============================================================
 
         if (funcion.compare("ir") == 0) {
-            rc = modbus_read_input_bits(ctx_mbtcp, registro, 1, datos8b);
+            rc = capture_modbus_read(modbus_read_input_bits(ctx_mbtcp, registro, 1, datos8b), 2,
+                                     registro, 1);
             snprintf(buffer, sizeof(buffer), "%i", datos8b[0]);
             memcpy(datos, datos8b, 4);
         }
 
-        read_error = rc < 0 ? errno : 0;
+        read_error = rc < 0 ? (modbus_read_trace().calls ? modbus_read_trace().error : EINVAL) : 0;
         if (rc < 0 && modbus_exception(read_error))
             break;
     } // fin del while
@@ -304,7 +305,8 @@ void cls_equipos::leer_mbtcp(void) {
     // RESULTADO DE LA LECTURA
     // ================================================================
 
-    if (rc != -1) {
+    if (rc > 0) {
+        monitor::State::instance().detail(monitor_key, "", "MODBUS");
 
         setvalorstring(cast_arrchar_to_string(buffer));
         resultado_leer = true;
@@ -337,8 +339,9 @@ void cls_equipos::leer_mbtcp(void) {
     else {
         resultado_leer = false;
         incrementarerrores();
-        descripcionerror = rastro + " - error modbus";
-        logger.registrarError("AVISO: Fallo de lectura Modbus TCP. " + rastro);
+        descripcionerror = modbus_read_diagnostic(*this, read_error, "read", G_modbus_timeout);
+        logger.registrarError(descripcionerror);
+        monitor::State::instance().detail(monitor_key, descripcionerror, "MODBUS");
         imprimir_mensaje(descripcionerror, rojo);
     }
 

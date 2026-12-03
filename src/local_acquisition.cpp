@@ -133,16 +133,25 @@ void acquire(const Device &device, std::vector<std::shared_ptr<TagState>> tags) 
     while (driver_running()) {
         if (transport)
             poll_s7(device, *transport, tags, previous);
-        else
-            for (auto &tag : tags) {
+        else {
+            std::vector<std::shared_ptr<TagState>> due;
+            const auto now = PeriodicDeadline::Clock::now();
+            for (auto &tag : tags)
+                if (tag->deadline.due(now) && tag->modbus->read_recovery.ready(now))
+                    due.push_back(tag);
+            std::stable_sort(
+                due.begin(), due.end(),
+                [](const std::shared_ptr<TagState> &a, const std::shared_ptr<TagState> &b) {
+                    return a->deadline.next() < b->deadline.next();
+                });
+            for (auto &tag : due) {
                 if (!driver_running())
                     break;
-                if (!tag->deadline.due())
-                    continue;
                 G_modbus_timeout = static_cast<uint32_t>(tag->timeout_ms) * 1000u;
-                tag->modbus->leer();
-                tag->deadline.advance(tag->config.period);
+                const int result = tag->modbus->leer();
+                tag->modbus->read_recovery.finish(result, tag->config.period, tag->deadline);
             }
+        }
         wait_driver_seconds(0.005);
     }
 }

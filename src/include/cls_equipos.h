@@ -19,6 +19,7 @@
 #include <memory>
 #include <mutex>
 #include "periodic_deadline.h"
+#include "read_recovery.h"
 #include "sample_window.h"
 #include <errno.h>
 #include <modbus.h>
@@ -108,6 +109,7 @@ class cls_equipos {
     uint64_t change_revision = 0;
     SampleValue latest_sample;
     SampleWindow sample_window;
+    ReadRecovery read_recovery;
     PeriodicDeadline read_deadline, instant_deadline, history_deadline, status_deadline;
     double periodo;
     int bit1; // especifica cual bit dentro del word se va usar si es -1 entonces se leen todos

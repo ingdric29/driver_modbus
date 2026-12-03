@@ -401,7 +401,17 @@ La rama mejorada añade reutilización de conexiones, exclusión mutua por enlac
 lecturas agrupadas compatibles y espera progresiva de reconexión de hasta 30 s.
 `modbus_timeout_us` establece el timeout de respuesta (por defecto 90000 µs,
 rango admitido 1000–3000000); no garantiza ese límite para conectar por TCP.
-El lector mantiene hasta tres intentos por lectura.
+Cada lectura Modbus termina al fallar su intercambio; no se reenvía inmediatamente
+sobre una conexión con respuesta pendiente. El planificador conserva las lecturas
+pospuestas y prioriza las más antiguas. Los tags fallidos se comprueban de nuevo
+con espera progresiva de 1, 2, 4, 8, 16 y hasta 30 segundos, respetando también su
+período configurado. Un tag sano recupera su planificación normal al responder.
+Las escrituras conservan su política existente de reintentos.
+
+Si falla una precarga agrupada, se usa temporalmente lectura individual (30 s)
+para identificar el tag problemático. Los tags con fallo pendiente no se agrupan.
+Los mensajes `Modbus READ` y `Modbus PREFETCH` incluyen código, motivo y contexto;
+ver [informe de aislamiento](docs/etapas/20_aislamiento_lecturas_modbus.md).
 
 Las consultas siguen siendo secuenciales dentro de un hilo por protocolo.
 Un equipo sin respuesta puede retrasar a otros por esperas y reintentos; las

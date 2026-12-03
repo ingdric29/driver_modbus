@@ -4,6 +4,19 @@ Este historial distingue funciones disponibles de propuestas pendientes.
 La versión de producto sigue el formato MAYOR.MENOR.PARCHE. La versión 1 del
 protocolo JSON del monitor es independiente de la versión del producto.
 
+## Aislamiento y diagnóstico de lecturas Modbus — 2026-12-03
+
+- Las lecturas pospuestas por reconexión conservan su vencimiento y se atienden
+  por antigüedad; no pierden un período completo sin intento de adquisición.
+- Recuperación progresiva por tag fallido (1..30 s); un único intercambio por
+  lectura fallida, sin repetir sobre un stream con respuesta pendiente.
+- Precarga agrupada fallida pasa a lectura individual durante 30 s; timeout
+  invalida el enlace, excepción válida lo conserva y tags fallidos no se agrupan.
+- Diagnósticos READ/PREFETCH con errno, excepción y motivo capturados antes de
+  conversiones/logging. Sin cambios SQL, timeout configurado ni escrituras.
+- Regresión de respuesta ilegal tardía, continuación del mismo/otro destino,
+  alarmas/correo, recuperación y cierre. [Informe](docs/etapas/20_aislamiento_lecturas_modbus.md).
+
 ## 1.4.0 — 2026-11-25
 
 - Nueva rama de trabajo `automonitor-driver-V1.4.0`, creada desde `e70d2bd`.

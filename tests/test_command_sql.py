@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BINARY = Path(sys.argv[1]).resolve(strict=True)
 EXTERNAL = '--external' in sys.argv[2:]
 RECOVERY_PROBE = '--recovery-probe' in sys.argv[2:]
+READ_ISOLATION = '--read-isolation' in sys.argv[2:]
 
 
 class ModbusPeer:
@@ -36,6 +37,9 @@ class ModbusPeer:
         self.reads = 0
         self.connections = 0
         self.drop_addresses = set()
+        self.bad_read = None
+        self.bad_delay = .11
+        self.read_requests = []
         self.thread = threading.Thread(target=self.serve)
         self.thread.start()
 
@@ -75,8 +79,13 @@ class ModbusPeer:
                         assert protocol == 0 and unit == 1
                         if function == 3:
                             self.reads += 1
-                            payload = bytes((3, value * 2)) + struct.pack(
-                                '>H', 280 if self.high.is_set() else 220) * value
+                            self.read_requests.append((address, value, time.monotonic()))
+                            if self.bad_read is not None and address <= self.bad_read < address + value:
+                                time.sleep(self.bad_delay)
+                                payload = bytes((0x83, 2))
+                            else:
+                                payload = bytes((3, value * 2)) + struct.pack(
+                                    '>H', 280 if self.high.is_set() else 220) * value
                         else:
                             assert function == 6
                             self.writes.append((address, value, time.monotonic()))
@@ -178,6 +187,17 @@ ALTER TABLE tbejecutar MODIFY lote VARCHAR(64) CHARACTER SET latin1 COLLATE lati
             setup += "(56,16503,78,'2024-03-18 00:00:00',1,'startup-test','Ajuste','meter'),"
             setup += "(57,16504,85,'2024-03-18 00:00:00',1,'startup-test','Ajuste','meter');"
             peer.drop_addresses.add(16404)
+        if READ_ISOLATION:
+            peer.bad_read = 9009
+            setup += f"""
+DELETE FROM qrytablacom;
+INSERT INTO qrytablacom (id,registro,tag,puerto,periodo) VALUES
+(1,9009,'bad',{peer.port},0.1),
+(2,9010,'slow-neighbor',{peer.port},20),
+(3,0,'r0',{peer.port},0.1);
+INSERT INTO qrytablacom (id,registro,tag,puerto,periodo,nombre) VALUES
+(4,0,'independent',{peer_other.port},0.1,'other');
+"""
         sql(setup)
         if EXTERNAL:
             sql(setup.replace('driver_command_fixture', 'driver_external_command_fixture'))
@@ -228,7 +248,49 @@ smtp_servidor=smtps://127.0.0.1:{smtp.port}
                     block = client.recv(65536)
                     if not block: break
                     data += block
-            return json.loads(data)['devices'][0]
+            return next(d for d in json.loads(data)['devices'] if d['name'] == 'meter')
+
+        if READ_ISOLATION:
+            def tag(name):
+                return next(t for t in monitor_device()['tags'] if t['name'] == name)
+            def numeric(name):
+                value = tag(name)['value']
+                return None if value is None else float(value)
+            # Bulk rejection arrives later than the 90ms timeout. Followed by an
+            # individual tag failure; healthy deferred reads must retain priority.
+            until(lambda: any(a == 9010 and n == 1 for a,n,_ in peer.read_requests), 4)
+            assert peer_other.reads > 0
+            until(lambda: numeric('slow-neighbor') == 220)
+            assert tag('bad')['value'] is None
+            assert tag('slow-neighbor')['failures'] == 0
+            assert 'Modbus PREFETCH' in logs() and 'fallback=individual' in logs()
+            until(lambda: any('Modbus READ' in l and 'register=9009' in l and 'errno=110' in l and 'calls=1' in l for l in logs().splitlines()))
+            assert 'error_text="Connection timed out"' in logs()
+            peer.high.set()
+            until(lambda: len(smtp.messages) == 1)
+            until(lambda: peer.count(7) == 1)
+            peer.high.clear()
+            until(lambda: len(smtp.messages) == 2)
+            # Automatic probes are per-tag and spaced, not a tight retry loop.
+            bad_times = [t for a,n,t in peer.read_requests if a == 9009 and n == 1]
+            assert bad_times and len(bad_times) <= 5
+            assert all(b-a >= .9 for a,b in zip(bad_times,bad_times[1:]))
+            # A timely exception must be reported as exception=2, without closing.
+            peer.bad_delay = 0
+            until(lambda: any('Modbus READ' in l and 'register=9009' in l and 'exception=2' in l and 'recovery=keep_link' in l for l in logs().splitlines()), 12)
+            until(lambda: 'exception=2' in tag('bad')['diagnostic'])
+            assert 'Illegal data address' in tag('bad')['diagnostic']
+            assert tag('bad')['value'] is None
+            # If the device mapping becomes valid later, recovery is automatic.
+            peer.bad_read = None
+            until(lambda: numeric('bad') == 220, 20)
+            assert tag('bad')['consecutive_failures'] == 0 and tag('bad')['diagnostic'] == ''
+            assert peer_other.reads >= 3
+            stopping = time.monotonic()
+            driver.terminate(); assert driver.wait(timeout=5) == 0
+            assert time.monotonic()-stopping < 2
+            print('PASS read isolation: late illegal-address reply, broken bulk fallback, pending 20s tag read promptly, same/other endpoint progresses, exact errno/exception, two alarm emails + CMD, spaced probes, automatic recovery and shutdown')
+            sys.exit(0)
 
         if RECOVERY_PROBE:
             sql(prefix + "UPDATE tbejecutar SET ejecutar_tbcmd=1,lote='Ajuste' WHERE id=1")

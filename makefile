@@ -117,3 +117,4 @@ test-command-sql: all
 	python3 tests/test_command_sql.py "$(abspath $(TARGET))"
 	python3 tests/test_command_sql.py "$(abspath $(TARGET))" --external
 	python3 tests/test_command_sql.py "$(abspath $(TARGET))" --recovery-probe
+	python3 tests/test_command_sql.py "$(abspath $(TARGET))" --read-isolation

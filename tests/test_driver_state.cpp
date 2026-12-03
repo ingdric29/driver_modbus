@@ -8,6 +8,7 @@
 #include <limits>
 #include <cstring>
 #include "modbus_transport.h"
+#include "modbus_read_trace.h"
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <unistd.h>
@@ -351,6 +352,9 @@ void command_validation_test() {
     reader.direccion_esclavo = 255; reader.funcion = "hr"; reader.interpretacion = "word";
     reader.registro = 0;
     assert(reader.leer() == -1); // Illegal address: one response, no reconnect.
+    assert(reader.descripcionerror.find("exception=2") != std::string::npos);
+    assert(reader.descripcionerror.find("Illegal data address") != std::string::npos);
+    assert(modbus_read_trace().calls == 1 && modbus_read_trace().error == EMBXILADD);
     reader.registro = 65535;
     assert(reader.leer() > 0 && reader.clsvalor == 77);
     const auto link_stats = ModbusLinkMetrics::instance().copy().at("tcp:127.0.0.1:" + std::to_string(command.puerto));
@@ -402,6 +406,8 @@ void command_validation_test() {
     reader.bitsparada = 1; reader.direccion_esclavo = 1;
     reader.registro = 10;
     assert(reader.leer() == -1);
+    assert(reader.descripcionerror.find("exception=2") != std::string::npos);
+    assert(modbus_read_trace().calls == 1 && modbus_read_trace().error == EMBXILADD);
     reader.registro = 0;
     assert(reader.leer() > 0 && reader.clsvalor == 32768);
     const auto serial_stats = ModbusLinkMetrics::instance().copy().at("rtu:" + rtu.interface1);

@@ -192,7 +192,8 @@ class State {
         } catch (...) {
         }
     }
-    void detail(uint64_t key, const std::string &text) noexcept {
+    void detail(uint64_t key, const std::string &text,
+                const std::string &component = "S7") noexcept {
         try {
             std::lock_guard<std::mutex> lock(mutex_);
             if (state_.tags.empty() || key < state_.tags.front().key)
@@ -203,7 +204,7 @@ class State {
             auto &tag = state_.tags[index];
             auto detail = text.substr(0, 256);
             if (!detail.empty() && tag.diagnostic != detail)
-                event_locked("WARN", "S7", tag.device + " / " + tag.name + ": " + detail);
+                event_locked("WARN", component, tag.device + " / " + tag.name + ": " + detail);
             tag.diagnostic = detail;
         } catch (...) {
         }

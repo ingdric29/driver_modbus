@@ -263,3 +263,15 @@ del dispositivo por recarga. No usa credenciales ni esquema de producción.
 escalamiento de bits, antigüedad, tipos y reemplazo de registro.
 El test enlazado verifica una alarma de REAL pequeño (1e-7), pérdida de validez,
 antigüedad y desaparición de referencias sin cambiar el estado activo.
+
+## Aislamiento de lecturas Modbus
+
+`make test-command-sql` incluye `--read-isolation`: el servidor loopback responde
+al registro 9009 con excepción 2 tras 110 ms, por encima del timeout predeterminado
+de 90 ms. Comprueba fallo de precarga, lectura individual única, prioridad de un
+tag sano vecino con período 20 s (sin esperar otro período), avance del mismo
+PLC y de otro destino, códigos/diagnóstico del monitor, CMD y correos de ambas
+transiciones, espera progresiva, recuperación automática y parada.
+`test_read_recovery.cpp` verifica con reloj explícito que una omisión conserva
+el vencimiento, aplica espera de 100 ms, y que los fallos progresan hasta 30 s y
+se reinician al éxito. El test enlazado comprueba errno/excepción TCP y RTU.
