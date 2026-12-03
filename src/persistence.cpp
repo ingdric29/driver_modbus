@@ -119,7 +119,8 @@ int ordenescrituraequipos(cls_equipos *equipo, int arge_cantidad) {
             errors = *tag.pcontador_errores;
             total_errors = *tag.pcontador_errores_acumulados;
             online = *tag.pestadocomunicacion;
-            instant_due = tag.resultado_leer && tag.instant_deadline.due(now);
+            instant_due = tag.resultado_leer && sample.sequence != 0 &&
+                          sample.sequence != tag.instant_sequence && tag.instant_deadline.due(now);
             status_due = tag.status_deadline.due(now);
             const auto key = sample_key(tag);
             if (tag.resultado_leer && tag.registrable && tag.history_deadline.due(now) &&
@@ -177,7 +178,8 @@ int ordenescrituraequipos(cls_equipos *equipo, int arge_cantidad) {
             std::lock_guard<std::recursive_mutex> state(*tag.state_mutex);
             if (stored == 0) {
                 tag.ultima_escritura_tbinstantaneo = time(nullptr);
-                tag.instant_deadline.advance(tag.periodo);
+                tag.instant_sequence = sample.sequence;
+                tag.instant_deadline = PeriodicDeadline{};
             } else {
                 tag.instant_deadline.defer(1);
                 result = -1;
@@ -218,9 +220,12 @@ int ordenescrituraequiposciclico() {
                 std::lock_guard<std::recursive_mutex> state(*tags[i].state_mutex);
                 if (!tags[i].resultado_leer)
                     continue;
-                wake = std::min(wake, tags[i].instant_deadline.next());
+                if (tags[i].latest_sample.sequence != 0 &&
+                    tags[i].latest_sample.sequence != tags[i].instant_sequence)
+                    wake = std::min(wake, tags[i].instant_deadline.next());
                 if (tags[i].registrable &&
                     habilitarescribir(tags[i].fueescritodb, tags[i].solocambios) &&
+                    !tags[i].sample_window.empty() &&
                     historical_pending.count(sample_key(tags[i])) == 0)
                     wake = std::min(wake, tags[i].history_deadline.next());
             }

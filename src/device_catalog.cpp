@@ -9,6 +9,8 @@
 #include "include/conversiones.h"
 #include "include/repository_support.h"
 #include "include/sql_session.h"
+#include "include/sampling_period.h"
+#include "include/sampling_sql.h"
 #include <cppconn/exception.h>
 #include <cppconn/statement.h>
 #include <cppconn/prepared_statement.h>
@@ -63,6 +65,7 @@ int actualizar_leer_equipo(GLOBAL_enum_protocolo protocoloenum) {
 
         stmt.reset(con->createStatement());
         res.reset(stmt->executeQuery(query.c_str()));
+        const bool optional_read_period = has_sampling_column(*res);
 
         while (res->next() && (ind < 512)) {
             cuenta = cuenta + 1;
@@ -134,6 +137,14 @@ int actualizar_leer_equipo(GLOBAL_enum_protocolo protocoloenum) {
                 equipo_mbtcp[ind].periodo = cast_string_to_double(res->getString("periodo"));
                 try {
                     PeriodicDeadline::interval(equipo_mbtcp[ind].periodo);
+                    const auto selected = resolve_read_period(
+                        optional_read_period && !res->isNull("periodo_lectura"),
+                        optional_read_period && !res->isNull("periodo_lectura")
+                            ? std::string(res->getString("periodo_lectura"))
+                            : "",
+                        GLOBAL_periodo_lectura_general, equipo_mbtcp[ind].periodo);
+                    equipo_mbtcp[ind].periodo_lectura = selected.seconds;
+                    equipo_mbtcp[ind].read_period_source = selected.source;
                 } catch (const std::invalid_argument &e) {
                     logger_loadconfig.registrarError(std::string("Invalid tag period: ") +
                                                      e.what());
@@ -183,6 +194,14 @@ int actualizar_leer_equipo(GLOBAL_enum_protocolo protocoloenum) {
                 equipo_mbserial[ind].periodo = cast_string_to_double(res->getString("periodo"));
                 try {
                     PeriodicDeadline::interval(equipo_mbserial[ind].periodo);
+                    const auto selected = resolve_read_period(
+                        optional_read_period && !res->isNull("periodo_lectura"),
+                        optional_read_period && !res->isNull("periodo_lectura")
+                            ? std::string(res->getString("periodo_lectura"))
+                            : "",
+                        GLOBAL_periodo_lectura_general, equipo_mbserial[ind].periodo);
+                    equipo_mbserial[ind].periodo_lectura = selected.seconds;
+                    equipo_mbserial[ind].read_period_source = selected.source;
                 } catch (const std::invalid_argument &e) {
                     logger_loadconfig.registrarError(std::string("Invalid tag period: ") +
                                                      e.what());

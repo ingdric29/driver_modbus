@@ -112,6 +112,10 @@ class cls_equipos {
     ReadRecovery read_recovery;
     PeriodicDeadline read_deadline, instant_deadline, history_deadline, status_deadline;
     double periodo;
+    double periodo_lectura = 0;
+    std::string read_period_source = "legacy";
+    uint64_t instant_sequence = 0;
+    double read_period() const { return periodo_lectura > 0 ? periodo_lectura : periodo; }
     int bit1; // especifica cual bit dentro del word se va usar si es -1 entonces se leen todos
     // los bits para obtener el valor
     int cantidad1;

@@ -5,6 +5,8 @@
 #include "include/sql_session.h"
 #include "include/runtime_control.h"
 #include "include/periodic_deadline.h"
+#include "include/sampling_period.h"
+#include "include/sampling_sql.h"
 #include <map>
 #include <set>
 #include <iomanip>
@@ -27,9 +29,16 @@ SqlCatalog load_sql_s7() {
         "SELECT COUNT(*) AS n FROM tbdispositivos WHERE protocolo='SIEMENS_S7' AND habilitar=1"));
     if (!count->next() || count->getInt("n") == 0)
         return catalog;
+    std::unique_ptr<sql::Statement> metadata_stmt(con->createStatement());
+    std::unique_ptr<sql::ResultSet> metadata(
+        metadata_stmt->executeQuery("SELECT * FROM tbregistros LIMIT 0"));
+    const std::string read_expression =
+        has_sampling_column(*metadata) ? "r.periodo_lectura" : "NULL";
     std::unique_ptr<sql::PreparedStatement> query(con->prepareStatement(
-        "SELECT d.id AS device_id,d.nombre,d.direccion_ip,d.puerto,d.rack,d.slot,"
-        "r.id AS register_id,r.tag,r.direccion_siemens,r.interpretacion,r.periodo,"
+        std::string("SELECT d.id AS device_id,d.nombre,d.direccion_ip,d.puerto,d.rack,d.slot,"
+                    "r.id AS register_id,r.tag,r.direccion_siemens,r.interpretacion,r.periodo,") +
+        read_expression +
+        " AS periodo_lectura,"
         "r.escalamiento,r.unidad,r.registrable,r.solocambios "
         "FROM tbdispositivos d JOIN tbregistros r ON r.modelo=d.modelo "
         "WHERE d.protocolo='SIEMENS_S7' AND d.habilitar=1 AND d.concentrador=? "
@@ -73,7 +82,13 @@ SqlCatalog load_sql_s7() {
         tag.address = s7::parse_address(tag.address_text);
         tag.type = s7::parse_type(tag.interpretation);
         s7::validate(tag.address, tag.type);
-        tag.period = rows->getDouble("periodo");
+        entry.history_period = rows->getDouble("periodo");
+        const auto selected = resolve_read_period(
+            !rows->isNull("periodo_lectura"),
+            rows->isNull("periodo_lectura") ? "" : std::string(rows->getString("periodo_lectura")),
+            GLOBAL_periodo_lectura_general, entry.history_period);
+        tag.period = selected.seconds;
+        entry.read_period_source = selected.source;
         PeriodicDeadline::interval(tag.period);
         if (tag.period < 0.02)
             throw std::invalid_argument("S7 period below 20 ms");
@@ -183,7 +198,7 @@ void write_sql_s7(std::vector<SqlTag> tags) {
         bool active = false, instant = false, history = false, known = false;
         double confirmed = 0;
         uint64_t consumed = 0;
-        PeriodicDeadline instant_due, history_due, retry;
+        PeriodicDeadline history_due, retry;
     };
     std::vector<Pending> pending(tags.size());
     while (driver_running()) {
@@ -197,7 +212,7 @@ void write_sql_s7(std::vector<SqlTag> tags) {
                 if (!t.sample->valid || t.sample->latest.sequence == p.consumed)
                     continue;
                 auto sample = t.sample->latest;
-                p.instant = p.instant_due.due();
+                p.instant = true; // Every new acquired sequence; no replay of an old instant.
                 bool changed = !p.known || (t.tag.type == s7::Type::Real
                                                 ? std::fabs(sample.value - p.confirmed) > 0.0001
                                                 : sample.value != p.confirmed);
@@ -214,11 +229,9 @@ void write_sql_s7(std::vector<SqlTag> tags) {
             }
             p.active = false;
             p.consumed = p.sample.sequence;
-            if (p.instant)
-                p.instant_due.advance(t.tag.period);
             if (p.history) {
                 p.history_due.advance(
-                    std::max(t.tag.period, GLOBAL_periodo_minimo_escritura_tbvalores));
+                    std::max(t.history_period, GLOBAL_periodo_minimo_escritura_tbvalores));
                 p.known = result == StoreResult::Stored;
                 p.confirmed = p.sample.value;
             }

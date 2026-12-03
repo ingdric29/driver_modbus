@@ -13,6 +13,8 @@ struct SqlTag {
     int device_id = 0, register_id = 0;
     std::string device, concentrator, trace;
     Tag tag;
+    double history_period = 1;
+    std::string read_period_source = "legacy";
     bool registrable = true, only_changes = false;
     std::shared_ptr<SqlSample> sample = std::make_shared<SqlSample>();
 };

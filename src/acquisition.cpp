@@ -124,7 +124,7 @@ int ordenlecturaequipos(cls_equipos *equipo, int arge_cantidad) {
             std::lock_guard<std::recursive_mutex> state(*tag.state_mutex);
             resultado = tag.leer();
             if (tag.protocolo == "MBTCP" || tag.protocolo == "MBSERIAL")
-                tag.read_recovery.finish(resultado, tag.periodo, tag.read_deadline);
+                tag.read_recovery.finish(resultado, tag.read_period(), tag.read_deadline);
             else
                 tag.read_deadline.advance(tag.periodo);
         }

@@ -224,7 +224,7 @@ int cls_equipos::leer() {
         latest_sample = sample;
         sample_window.observe(sample);
     } else {
-        ultimo_muestreo = time(NULL) - (periodo / 2);
+        ultimo_muestreo = time(NULL) - (read_period() / 2);
     }
 
     if (*pcontador_errores < (cuenta_errores_maximo / 2)) {
