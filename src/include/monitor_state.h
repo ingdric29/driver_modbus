@@ -85,7 +85,9 @@ struct Tag {
     uint64_t key = 0;
     std::string device_key, device, protocol, endpoint, name, unit, source_address, diagnostic;
     int slave = 0, address = 0;
-    double period = 1;
+    double period = 1, history_period = 0, configured_history_period = 0;
+    bool history_enabled = false;
+    std::string read_period_source = "local";
     bool attempted = false, valid = false, has_value = false;
     int result = 0;
     uint64_t reads = 0, failures = 0, deferred_reads = 0, consecutive_failures = 0, latency_us = 0;
@@ -446,8 +448,16 @@ inline std::string snapshot_json(const Snapshot &s, Clock::time_point now = Cloc
             out << "{\"key\":" << t->key << ",\"name\":" << quote(t->name)
                 << ",\"source_address\":" << quote(t->source_address)
                 << ",\"diagnostic\":" << quote(t->diagnostic) << ",\"address\":" << t->address
-                << ",\"period_s\":" << number(t->period) << ",\"unit\":" << quote(t->unit)
-                << ",\"status\":" << quote(t->quality(now))
+                << ",\"period_s\":" << number(t->period)
+                << ",\"read_period_s\":" << number(t->period)
+                << ",\"read_period_source\":" << quote(t->read_period_source)
+                << ",\"configured_history_period_s\":"
+                << (t->configured_history_period > 0 ? number(t->configured_history_period)
+                                                     : "null")
+                << ",\"history_period_s\":"
+                << (t->history_period > 0 ? number(t->history_period) : "null")
+                << ",\"history_enabled\":" << (t->history_enabled ? "true" : "false")
+                << ",\"unit\":" << quote(t->unit) << ",\"status\":" << quote(t->quality(now))
                 << ",\"value\":" << (t->has_value ? quote(t->text) : "null")
                 << ",\"acquired_at\":" << (t->has_value ? std::to_string(t->acquired) : "null")
                 << ",\"age_ms\":"

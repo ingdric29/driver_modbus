@@ -101,20 +101,28 @@ def device_line(device):
         device.get('deferred_reads', 0), device.get('write_failures', 0), device.get('reconnections', 0))
 
 
+def history_period(tag):
+    if tag.get('history_enabled') is False:
+        return 'deshabilitado'
+    value = tag.get('history_period_s')
+    return '--' if value is None else '{}s'.format(value)
+
+
 def tag_line(tag):
     value = '--' if tag['value'] is None else '{} {}'.format(tag['value'], tag['unit']).strip()
     address = ' [{}]'.format(tag['source_address']) if tag.get('source_address') else ''
     diagnostic = ' | ' + tag['diagnostic'] if tag.get('diagnostic') else ''
-    return '{}{} = {} | {} | periodo {}s | edad {} | tag {:.2f}ms | rc={} | errores {}/{}{}'.format(
-        tag['name'], address, value, tag['status'], tag['period_s'], elapsed(tag['age_ms']),
+    return '{}{} = {} | {} | periodo {}s (lectura) | historico {} | origen {} | edad {} | tag {:.2f}ms | rc={} | errores {}/{}{}'.format(
+        tag['name'], address, value, tag['status'], tag['period_s'], history_period(tag),
+        tag.get('read_period_source', 'legacy'), elapsed(tag['age_ms']),
         tag['latency_us'] / 1000, tag['result'], tag['consecutive_failures'], tag['failures'], diagnostic)
 
 
 def compact_tag(tag):
     value = '--' if tag['value'] is None else '{} {}'.format(tag['value'], tag['unit']).strip()
-    return '{:<14} {:<10} {:<11} {:>5} {:>6} {:>6.2f} {:>5}'.format(
+    return '{:<14} {:<10} {:<11} {:>5} {:>8} {:>6} {:>6.2f} {:>5}'.format(
         clipped(tag['name'], 14), clipped(value, 10), tag['status'], tag['period_s'],
-        elapsed(tag['age_ms']), tag['latency_us'] / 1000, tag['failures'])
+        '--' if tag.get('history_enabled') is False else tag.get('history_period_s', '--'), elapsed(tag['age_ms']), tag['latency_us'] / 1000, tag['failures'])
 
 
 def compact_device(device):
@@ -236,7 +244,7 @@ class View:
         if self.details and devices:
             device = devices[self.selected]
             line(4, '{} | {} {} | esclavo {} | {}'.format(device['name'], device['protocol'], device['endpoint'], device['slave'], 'SIN VIGENCIA' if self.error else device['status']), bold)
-            line(5, '  TAG            VALOR      ESTADO      PER.s   EDAD TAG.ms ERROR')
+            line(5, '  TAG            VALOR      ESTADO      LEC.s   HIST.s   EDAD TAG.ms ERROR')
             tags = device['tags']
             self.tag_selected = max(0, min(self.tag_selected, max(0, len(tags) - 1)))
             start = max(0, min(self.tag_selected - body_height + 1, max(0, len(tags) - body_height)))

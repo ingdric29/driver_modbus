@@ -84,6 +84,10 @@ class MonitorTests(unittest.TestCase):
         self.assertIn('E=2 P=15 W=1 R=2', client.compact_device(counters))
         self.assertIn('errores lectura 2 | pospuestas 15 | errores escritura 1 | reconexiones 2', client.device_line(counters))
         self.assertIn('ACTUAL', client.compact_tag(TAG))
+        independent=dict(TAG, history_period_s=30, history_enabled=True, read_period_source='general')
+        self.assertIn('historico 30s | origen general', client.tag_line(independent))
+        self.assertIn('30', client.compact_tag(independent))
+        self.assertEqual(client.history_period(dict(independent,history_enabled=False)), 'deshabilitado')
         with self.assertRaises(ValueError):
             client.find_device([DEVICE, DEVICE], 'meter')
 

@@ -154,7 +154,13 @@ int ordenlecturaconfiguracion() {
                 info.name = t.tag;
                 info.unit = t.unidad;
                 info.address = t.registro;
-                info.period = std::isfinite(t.periodo) && t.periodo > 0 ? t.periodo : 1;
+                info.period = t.read_period();
+                info.configured_history_period = t.periodo;
+                info.history_enabled = t.registrable;
+                info.history_period =
+                    t.registrable ? std::max(t.periodo, GLOBAL_periodo_minimo_escritura_tbvalores)
+                                  : 0;
+                info.read_period_source = t.read_period_source;
                 t.monitor_key = monitor_state.add_tag(info);
             }
         };

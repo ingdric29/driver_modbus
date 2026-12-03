@@ -196,6 +196,13 @@ void start_sql_s7(WorkerGroup &workers) {
             info.source_address = entry.tag.address_text;
             info.name = entry.tag.name;
             info.period = entry.tag.period;
+            info.configured_history_period = entry.history_period;
+            info.history_enabled = entry.registrable;
+            info.history_period =
+                entry.registrable
+                    ? std::max(entry.history_period, GLOBAL_periodo_minimo_escritura_tbvalores)
+                    : 0;
+            info.read_period_source = entry.read_period_source;
             info.unit = entry.tag.unit;
             info.address = entry.tag.address.byte;
             tag->key = state.add_tag(info);
