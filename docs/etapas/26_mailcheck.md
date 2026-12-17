@@ -16,3 +16,5 @@ Las pruebas requieren servidores locales, certificados temporales y datos fictic
 ## 3. Aísla la configuración temporal y protege las credenciales SMTP
 
 ## 4. Añade menú, argumentos, comparación concurrente y estadísticas de conectividad
+
+## 5. Exporta informes privados Markdown y JSON con identificación y tiempos
