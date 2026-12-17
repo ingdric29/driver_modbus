@@ -39,7 +39,15 @@ static vector<int> ports(string list) {
 static Report run(Settings s, string mode, const Options &o) {
     if (mode != "check" && (!o.ports.empty() || o.repeat != 1))
         throw 2;
+    // Resolve on the per-attempt copy, after all menu and CLI overrides.
+    const bool fallback = mode == "send" && useUserAsSender(s);
+    if (fallback)
+        s.from = s.user;
     validate(s, mode);
+    if (fallback)
+        cout << "[ AVISO ] smtp_from no contiene un correo válido.\n"
+                "Se usará el usuario SMTP como remitente de esta prueba.\n"
+             << flush;
     if (mode != "check" && o.ask && s.user.empty())
         throw 3;
     if (mode != "check" && (o.ask || (!s.user.empty() && s.pass.empty())))
@@ -80,7 +88,11 @@ static void show(const Settings &s) {
     cout << "\n  Servidor     " << s.host << "\n  Puerto       " << s.port << "\n  Seguridad    "
          << s.security << "\n  Usuario      " << (s.user.empty() ? "Ausente" : "***")
          << "\n  Contraseña   " << (s.pass.empty() ? "Ausente" : "Configurada")
-         << "\n  Remitente    " << (s.from.empty() ? "Ausente" : "***") << "\n";
+         << "\n  Remitente    "
+         << (useUserAsSender(s) ? "Usuario SMTP (alternativo)"
+             : s.from.empty()   ? "Ausente"
+                                : "***")
+         << "\n";
 }
 static void edit(Settings &s) {
     Settings t = s;
@@ -99,8 +111,10 @@ static void edit(Settings &s) {
     if (!u.empty())
         identity(t, u == "-" ? "" : u);
     auto from = prompt("Remitente");
-    if (!from.empty())
+    if (!from.empty()) {
         t.from = from;
+        t.explicitFrom = true;
+    }
     validate(t, "check");
     if (!t.user.empty() && prompt("¿Cambiar contraseña temporal? [s/N]") == "s")
         password(t);
@@ -305,8 +319,10 @@ static int cli(int argc, char **argv) {
         s.timeout = number(args["timeout"], 1, 30);
     if (has("user"))
         identity(s, args["user"]);
-    if (has("from"))
+    if (has("from")) {
         s.from = args["from"];
+        s.explicitFrom = true;
+    }
     if (has("to"))
         s.to = args["to"];
     if (mode == "menu")

@@ -124,13 +124,18 @@ static bool mailbox(const string &v) {
                "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.+_@-") ==
                string::npos;
 }
+bool useUserAsSender(const Settings &s) {
+    return !s.explicitFrom && !mailbox(s.from) && mailbox(s.user);
+}
 void validate(const Settings &s, const string &mode) {
     if (s.host.empty() || (s.security != "tls" && s.security != "starttls" && s.security != "none"))
         throw 3;
     if (mode == "check")
         return;
     if (mode == "send" && !mailbox(s.from))
-        throw LocalError{3, "Remitente ausente o inválido."};
+        throw LocalError{3, s.explicitFrom
+                                ? "Remitente explícito inválido."
+                                : "Ni smtp_from ni el usuario SMTP contienen un correo válido."};
     if (mode == "send" && !mailbox(s.to))
         throw LocalError{3, "Destinatario ausente o inválido."};
     if (mode == "send" && s.user.empty() && s.pass.empty())

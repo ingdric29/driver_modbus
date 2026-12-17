@@ -70,7 +70,9 @@ const Topic topics[] = {
     {"send", "Envío de prueba",
      R"(  --send           Envía un mensaje real de prueba. No pide confirmación
                    adicional en la línea de comandos.
-  --from CORREO    Remitente autorizado. Puede proceder de smtp_from.
+  --from CORREO    Remitente explícito. Debe ser una dirección válida.
+                   Sin --from se usa smtp_from. Si falta o no es un correo,
+                   se usa el usuario SMTP si es una dirección válida.
   --to CORREO      Un destinatario obligatorio, exclusivo de --send.
 
   Usa direcciones simples sin nombres visibles. Sustituye el ejemplo por

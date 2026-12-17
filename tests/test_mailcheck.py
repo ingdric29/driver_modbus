@@ -78,6 +78,46 @@ class MailcheckTests(unittest.TestCase):
             self.assertEqual(len(s.messages), 1)
             self.assertIn(b'MailCheck', s.messages[0])
 
+    def test_sender_fallback(self):
+        server = self.server(expected_auth=(USER, PASS))
+        base = self.cfg.read_text().split('smtp_from=')[0]
+        for value in ['smtp_from=Automonitor-A030\n', 'smtp_from=\n', '', 'smtp_from=bad@@host\n']:
+            self.cfg.write_text(base + value)
+            self.assertIn('alternativo', self.call('--show-config'))
+            out = self.call('--send', '--to', 'dest@example.invalid')
+            self.assertIn('[ AVISO ]', out)
+            self.assertIn(f'MAIL FROM:<{USER}>'.encode(), server.envelopes[-2])
+            self.assertIn(f'From: {USER}\r\n'.encode(), server.messages[-1])
+            self.assertNotIn(b'Automonitor-A030', server.messages[-1])
+        self.assertEqual(len(server.messages), 4)
+
+    def test_sender_priority_and_invalid_override(self):
+        server = self.server()
+        self.cfg.write_text(self.cfg.read_text().replace(f'smtp_from={USER}',
+                                                        'smtp_from=alias@example.invalid'))
+        self.call('--send', '--from', 'invalid', '--to', USER, code=3)
+        self.assertFalse(server.commands)
+        self.assertNotIn('[ AVISO ]', self.call('--send', '--to', USER))
+        self.assertIn(b'MAIL FROM:<alias@example.invalid>', server.envelopes[-2])
+        self.call('--send', '--from', 'other@example.invalid', '--to', USER)
+        self.assertIn(b'MAIL FROM:<other@example.invalid>', server.envelopes[-2])
+
+    def test_non_address_login_and_device_name(self):
+        server = self.server()
+        self.cfg.write_text(self.cfg.read_text().replace(USER, 'device'))
+        self.assertIn('Ni smtp_from', self.call('--send', '--to', USER, code=3))
+        self.assertFalse(server.commands)
+
+    def test_menu_sender_fallback(self):
+        server = self.server()
+        self.cfg.write_text(self.cfg.read_text().replace(f'smtp_from={USER}', 'smtp_from=A030'))
+        before = self.cfg.read_bytes()
+        r = subprocess.run([self.binary], input='6\ndest@example.invalid\ns\n0\n',
+                           env=self.env, capture_output=True, text=True, timeout=8, check=True)
+        self.assertIn('[ AVISO ]', r.stdout)
+        self.assertIn(f'MAIL FROM:<{USER}>'.encode(), server.envelopes[0])
+        self.assertEqual(self.cfg.read_bytes(), before)
+
     def test_envelope(self):
         for verb, code in [(b'MAIL', 8), (b'RCPT', 9)]:
             s = self.server(reject_envelope=verb)

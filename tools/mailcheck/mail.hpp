@@ -6,6 +6,7 @@
 using std::string;
 struct Settings {
     string host, security = "tls", user, pass, from, to;
+    bool explicitFrom = false;
     int port = 465, timeout = 6;
 };
 struct Result {
@@ -24,6 +25,7 @@ void endpoint(Settings &, string);
 void load(Settings &, const string &);
 void identity(Settings &, const string &);
 void password(Settings &);
+bool useUserAsSender(const Settings &);
 void validate(const Settings &, const string &);
 string root();
 struct Report {
