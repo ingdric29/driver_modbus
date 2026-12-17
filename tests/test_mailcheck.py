@@ -1,63 +1,170 @@
-#!/usr/bin/env python3
-# Archivo: test_mailcheck.py
-# Descripción: Comprueba diagnóstico SMTP/TLS sin autenticación ni envío real.
-# Necesita: Intérprete y dependencias del runner; consultar tests/README.md para el perfil SQL reservado.
-# Retornos: 0 al completar las comprobaciones; un error o aserción hace fallar la prueba.
-
-import importlib.util
+"""MailCheck 1.0.0: real executable and isolated SMTP fixtures, no external network."""
+import json
 import os
 from pathlib import Path
+import pty
+import select
+import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 from smtp_fixture import Server, certificate
 
-SCRIPT = Path(__file__).resolve().parents[1] / 'tools' / 'automonitor-mailcheck.py'
-spec = importlib.util.spec_from_file_location('mailcheck', SCRIPT)
-check = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(check)
+BINARY = os.environ.get('MAILCHECK', Path(__file__).resolve().parents[1] / 'bin/automonitor-mailcheck')
+USER = 'fixture@example.invalid'
+PASS = 'fixture-SECRET-123'
 
 
 class MailcheckTests(unittest.TestCase):
-    def test_endpoint_and_credentials_not_accepted_in_url(self):
-        self.assertEqual(check.endpoint('smtps://mail.example.invalid'), ('mail.example.invalid', 465, True))
-        self.assertEqual(check.endpoint('smtp://mail.example.invalid:587'), ('mail.example.invalid', 587, False))
-        self.assertEqual(check.endpoint('smtp://[::1]:587'), ('::1', 587, False))
-        for value in ('https://example.invalid', 'smtp://user:secret@example.invalid', 'smtp://host:99999', 'smtp://host/?password=secret'):
-            with self.assertRaises(ValueError):
-                check.endpoint(value)
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.cert, self.key = certificate(tmp.name)
+        self.env = dict(os.environ, SSL_CERT_FILE=str(self.cert))
+        self.binary = self.root / 'bin/check'
+        self.binary.parent.mkdir()
+        shutil.copy(BINARY, self.binary)
+        self.cfg = self.root / 'configdb.cfg'
 
-    def test_smtps_and_starttls_without_auth_or_mail(self):
-        with tempfile.TemporaryDirectory() as directory:
-            cert, key = certificate(directory)
-            for implicit in (True, False):
-                server = Server(cert, key, implicit=implicit)
-                try:
-                    url = '{}://127.0.0.1:{}'.format('smtps' if implicit else 'smtp', server.port)
-                    env = dict(os.environ, SSL_CERT_FILE=str(cert))
-                    result = subprocess.run([sys.executable, str(SCRIPT), '--server', url], env=env,
-                                            capture_output=True, text=True, timeout=10)
-                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                    self.assertIn('certificado verificado', result.stdout)
-                    self.assertTrue(server.commands)
-                    self.assertTrue(set(server.commands) <= {b'EHLO', b'STARTTLS'})
-                    self.assertFalse(server.messages)
-                finally:
-                    server.close()
+    def server(self, implicit=True, **kwargs):
+        s = Server(self.cert, self.key, implicit=implicit, **kwargs)
+        self.addCleanup(s.close)
+        proto = 'smtps' if implicit else 'smtp'
+        self.cfg.write_text(f'[mail]\nsmtp_servidor={proto}://127.0.0.1:{s.port}\n'
+                            f'smtp_usuario={USER}\nsmtp_pass={PASS}\nsmtp_from={USER}\n')
+        return s
 
-    def test_untrusted_certificate_reported(self):
-        with tempfile.TemporaryDirectory() as directory:
-            cert, key = certificate(directory)
-            server = Server(cert, key)
+    def call(self, *args, code=0):
+        old = self.cfg.read_bytes() if self.cfg.exists() else None
+        result = subprocess.run([self.binary, *args], env=self.env, capture_output=True,
+                                text=True, timeout=10, stdin=subprocess.DEVNULL)
+        out = result.stdout + result.stderr
+        self.assertEqual(result.returncode, code, out)
+        for secret in (PASS, USER):
+            self.assertNotIn(secret, out)
+        self.assertEqual(old, self.cfg.read_bytes() if self.cfg.exists() else None)
+        return out
+
+    def test_endpoints(self):
+        for url in ['https://example.invalid', 'smtp://user:secret@example.invalid',
+                    'smtp://host/?password=secret', 'smtp://', 'smtp://bad host']:
+            self.call('--server', url, code=3)
+        self.call('--server', 'smtp://host:99999', code=2)
+        for url, port in [('smtp://[::1]:587', 587), ('smtps://localhost', 465)]:
+            self.assertIn(str(port), self.call('--show-config', '--server', url))
+
+    def test_connection_only(self):
+        for tls in (True, False):
+            s = self.server(tls)
+            self.assertIn('certificado verificado', self.call('--check', '--verbose'))
+            self.assertEqual(s.commands, [b'EHLO'] if tls else [b'EHLO', b'STARTTLS', b'EHLO'])
+            self.assertFalse(s.messages)
+
+    def test_certificate(self):
+        s = self.server()
+        del self.env['SSL_CERT_FILE']
+        self.assertIn('certificado no valido', self.call('--auth', code=6))
+        self.assertFalse(s.commands)
+
+    def test_auth_and_send(self):
+        for tls in (True, False):
+            s = self.server(tls, expected_auth=(USER, PASS))
+            for mode in ['--auth', '--full']:
+                self.assertIn('smtp=235', self.call(mode))
+            self.assertFalse(s.messages or s.envelopes)
+            self.assertIn('smtp=250', self.call('--send', '--to', USER))
+            self.assertEqual(len(s.messages), 1)
+            self.assertIn(b'MailCheck', s.messages[0])
+
+    def test_envelope(self):
+        for verb, code in [(b'MAIL', 8), (b'RCPT', 9)]:
+            s = self.server(reject_envelope=verb)
+            self.call('--send', '--to', USER, code=code)
+            self.assertFalse(s.messages)
+
+    def test_local_relay(self):
+        s = self.server(False, authenticate=False, offer_starttls=False)
+        self.call('--manual', '--server', f'smtp://127.0.0.1:{s.port}', '--security', 'none',
+                  '--send', '--from', USER, '--to', USER)
+        self.assertEqual(len(s.messages), 1)
+        self.assertNotIn(b'AUTH', s.commands)
+
+    def test_rejections(self):
+        self.server(reject_auth=True)
+        self.assertIn('535', self.call('--auth', code=7))
+        self.server(authenticate=False)
+        self.call('--auth', code=7)
+        self.server(reject_data=True)
+        self.call('--send', '--to', USER, code=10)
+        self.server(False, offer_starttls=False)
+        self.call('--auth', code=6)
+
+    def test_no_secrets_or_unrequested_network(self):
+        s = self.server()
+        self.call('--show-config')
+        self.call('--auth', '--security', 'none', code=3)
+        self.call('--auth', '--user', 'new', code=3)
+        self.call('--auth', '--config', self.cfg, '--server', 'localhost', code=3)
+        self.call('--send', '--to', 'x@y\r\nBCC:x@y', code=3)
+        self.call('--auth', '--repeat', '2', code=2)
+        self.call('--send', '--ports', '465,587', code=2)
+        self.call('--password', PASS, code=2)
+        self.assertFalse(s.commands)
+
+    def test_reports(self):
+        self.server()
+        for name in ('a.json', 'b.md'):
+            self.call('--full', '--export', name)
+            file = self.root / 'log' / name
+            self.assertEqual(file.stat().st_mode & 0o777, 0o600)
+            text = file.read_text()
+            for secret in (PASS, USER):
+                self.assertNotIn(secret, text)
+            self.call('--export', name, code=12)
+            self.assertEqual(text, file.read_text())
+        data = json.loads((self.root / 'log/a.json').read_text())
+        self.assertEqual(data['intentos'][0]['smtp'], 235)
+        self.call('--export', '../bad.md', code=12)
+        self.assertFalse((self.root / 'bad.md').exists())
+
+    def test_repeat_and_compare(self):
+        s = self.server(False)
+        self.call('--ports', f'{s.port},1', '--repeat', '2', '--interval', '1',
+                  '--export', '--format', 'json', code=13)
+        data = json.loads(next((self.root / 'log').glob('*.json')).read_text())
+        self.assertEqual((data['exitos'], data['fallos']), (2, 2))
+        self.assertNotIn(b'AUTH', s.commands)
+
+    def test_timeout(self):
+        self.server(tls_delay=1.3)
+        self.call('--timeout', '1', code=11)
+
+    def test_menu(self):
+        s = self.server()
+        r = subprocess.run([self.binary], input='1\n3\n8\n9\nmd\n0\n', env=self.env,
+                           capture_output=True, text=True, timeout=5, check=True)
+        self.assertNotIn(PASS, r.stdout + r.stderr)
+        self.assertEqual(s.commands, [b'EHLO'])
+        self.assertTrue(list((self.root / 'log').glob('*.md')))
+
+    def test_hidden_password(self):
+        s = self.server(expected_auth=(USER, 'temporary'))
+        master, slave = pty.openpty()
+        self.addCleanup(os.close, master)
+        self.addCleanup(os.close, slave)
+        with subprocess.Popen([self.binary, '--auth', '--ask-pass'], env=self.env,
+                              stdin=slave, stdout=slave, stderr=slave) as p:
             try:
-                result = subprocess.run([sys.executable, str(SCRIPT), '--server', 'smtps://127.0.0.1:{}'.format(server.port)],
-                                        capture_output=True, text=True, timeout=10)
-                self.assertEqual(result.returncode, 1)
-                self.assertIn('certificado no valido', result.stdout)
-                self.assertFalse(server.messages)
+                self.assertTrue(select.select([master], [], [], 3)[0])
+                os.read(master, 4096)
+                os.write(master, b'temporary\n')
+                self.assertEqual(p.wait(timeout=4), 0)
+                self.assertNotIn(b'temporary', os.read(master, 4096))
+                self.assertTrue(s.auth_payloads)
             finally:
-                server.close()
+                if p.poll() is None:
+                    p.kill()
 
 
 if __name__ == '__main__':

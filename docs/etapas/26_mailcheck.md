@@ -18,3 +18,6 @@ Las pruebas requieren servidores locales, certificados temporales y datos fictic
 ## 4. Añade menú, argumentos, comparación concurrente y estadísticas de conectividad
 
 ## 5. Exporta informes privados Markdown y JSON con identificación y tiempos
+
+## 6. Pruebas
+13 casos locales aprobados con el binario C++ y servidores efímeros, incluidos TLS, AUTH, sobres SMTP, envío, errores, menú, terminal y exportación.

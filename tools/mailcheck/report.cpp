@@ -15,8 +15,7 @@ static string clean(string v) {
             c = '_';
     return v;
 }
-static string stamp(const char *fmt) {
-    auto t = time(nullptr);
+static string stamp(const char *fmt, time_t t = time(nullptr)) {
     char buf[100];
     tm local;
     localtime_r(&t, &local);
@@ -61,7 +60,7 @@ static string render(const Report &report, bool json, bool verbose) {
     else
         out << "# AutoMonitor MailCheck\n\n";
     field("version", "1.0.0");
-    field("fecha", stamp("%Y-%m-%d %H:%M:%S %z"));
+    field("fecha", stamp("%Y-%m-%d %H:%M:%S %z", report.started));
     field("equipo", clean(u.nodename));
     field("arquitectura", clean(u.machine));
     field("sistema", clean(os));

@@ -36,6 +36,8 @@ void endpoint(Settings &s, string v) {
     }
     if (!v.empty() && v.back() == '/')
         v.pop_back();
+    if (v.find_first_of("/@?#") != string::npos)
+        throw 3;
     auto sep = v.find(':', v[0] == '[' ? v.find(']') : 0);
     if (sep != string::npos) {
         next.port = number(v.substr(sep + 1), 1, 65535);
@@ -91,11 +93,11 @@ void password(Settings &s) {
     sigemptyset(&block);
     for (int sig : {SIGINT, SIGTERM, SIGTSTP, SIGHUP, SIGQUIT})
         sigaddset(&block, sig);
-    std::cerr << "Contraseña temporal (oculta): " << std::flush;
     if (sigprocmask(SIG_BLOCK, &block, &old))
         throw 3;
     bool ok = !tcsetattr(0, TCSAFLUSH, &hidden);
     if (ok) {
+        std::cerr << "Contraseña temporal (oculta): " << std::flush;
         ok = bool(std::getline(std::cin, s.pass));
         tcsetattr(0, TCSANOW, &saved);
     }

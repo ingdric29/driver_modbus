@@ -23,13 +23,14 @@ def certificate(directory):
 
 
 class Server:
-    def __init__(self, cert, key, implicit=True, authenticate=True, reject_auth=False, reject_data=False, offer_starttls=True, tls_delay=0, expected_auth=None):
+    def __init__(self, cert, key, implicit=True, authenticate=True, reject_auth=False, reject_data=False, offer_starttls=True, tls_delay=0, expected_auth=None, reject_envelope=None):
         self.context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         self.context.load_cert_chain(str(cert), str(key))
         self.implicit, self.authenticate = implicit, authenticate
         self.reject_auth, self.reject_data = reject_auth, reject_data
         self.offer_starttls = offer_starttls
         self.tls_delay = tls_delay
+        self.reject_envelope = reject_envelope
         self.expected_auth = expected_auth
         self.commands, self.messages, self.errors = [], [], []
         self.auth_payloads, self.envelopes = [], []
@@ -119,6 +120,9 @@ class Server:
                                 connection.sendall(b'334 \r\n')
                                 auth_pending = True
                         elif verb in (b'MAIL', b'RCPT', b'RSET'):
+                            if verb == self.reject_envelope:
+                                connection.sendall(b'550 rejected\r\n')
+                                continue
                             self.envelopes.append(line)
                             connection.sendall(b'250 OK\r\n')
                         elif verb == b'DATA':

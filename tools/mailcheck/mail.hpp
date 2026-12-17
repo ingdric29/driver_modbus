@@ -1,6 +1,7 @@
 #pragma once
 #include <curl/curl.h>
 #include <string>
+#include <ctime>
 #include <vector>
 using std::string;
 struct Settings {
@@ -23,6 +24,7 @@ void password(Settings &);
 void validate(const Settings &, const string &);
 string root();
 struct Report {
+    std::time_t started = std::time(nullptr);
     string host, mode;
     std::vector<Result> rows;
     int status = 0;
