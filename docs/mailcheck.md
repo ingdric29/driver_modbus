@@ -209,7 +209,7 @@ Para automatizar, indique la operación explícitamente.
 | `--timeout N` | Límite por intento en segundos, 1–30, predeterminado 6. |
 | `--ports LISTA` | De uno a cinco puertos distintos. 465 usa TLS implícito y el resto STARTTLS. Incompatible con `--port` y `--security`. |
 | `--repeat N`, `--interval N` | De 1 a 100 rondas y de 1 a 3600 segundos de pausa entre rondas. Ambos valen 1 por defecto. `--interval` requiere `--repeat`. |
-| `--verbose` | Muestra tiempos y capacidades reconocidas de EHLO. |
+| `--verbose` | Amplía el resumen con comprobaciones, posibles causas, respuesta protegida, tiempos, capacidades EHLO y sistema. |
 | `--export [NOMBRE]`, `--format md\|json` | Genera un informe de la operación. El formato requiere exportación. |
 
 `--ports`, `--repeat` y `--interval` son exclusivos de conectividad.
@@ -244,6 +244,42 @@ No los sume. Cero puede indicar que no se alcanzó esa fase.
 los tres son cero. Revise cada puerto por separado para detectar fallos parciales.
 
 ## Diagnóstico
+
+La pantalla comienza por el tipo de resultado. Ejemplo de la prueba de
+autenticación en el puerto 465, con la duración observada en la A030:
+
+```text
+[ ERROR ] Autenticación rechazada
+El servidor SMTP rechazó las credenciales presentadas.
+
+smtp.gmail.com  |  465  |  TLS implícito  |  407.54 ms
+Recomendación: Verifique el usuario, la contraseña y los permisos SMTP.
+
+Etapa AUTH  |  codigo=7  curl=67  smtp=535
+```
+
+Un 535 no distingue una clave incorrecta de una política de acceso.
+Sin confirmación 235 ni rechazo explícito se indica «Autenticación sin
+confirmar». Una respuesta 454 indica un problema temporal. Ninguno de
+estos diagnósticos exige identificar la marca del proveedor.
+
+- En la terminal use `--verbose` con la operación que va a ejecutar.
+  `--full` y la opción 7 siempre ofrecen detalle e intentan autenticar.
+- Para consultar sin otra conexión, pulse 8 en la misma sesión. La opción
+  9 exporta el resultado ampliado aunque se haya mostrado un resumen.
+- Las marcas OK y ERROR describen evidencias registradas. OMITIDO indica
+  un paso no solicitado, no alcanzado o sin confirmación suficiente.
+- La pantalla omite la latencia mínima, media y máxima con menos de dos
+  éxitos. Los campos numéricos del JSON se mantienen por compatibilidad.
+- Cada intento JSON añade `tipo`, `descripcion`, `posibles_causas`,
+  `recomendacion`, `codigo_extendido` y `respuesta_smtp`. Los campos son
+  cadenas. El código extendido se toma de la respuesta cuando está presente
+  y coincide con la clase SMTP. Por ejemplo, 5.1.1 durante RCPT identifica
+  un buzón inexistente. No se deduce un código extendido a partir del 535.
+- Solo se conservan frases originales completas reconocidas como seguras.
+  Se omiten textos libres, desafíos de autenticación y respuestas con datos
+  adicionales. Una frase omitida produce una cadena vacía en el JSON.
+  El diagnóstico sigue disponible aunque falte el texto del servidor.
 
 Consulte `echo $?` inmediatamente después del comando. El menú devuelve 0 al
 salir normalmente, aunque una prueba haya fallado. Para scripts use modo directo.

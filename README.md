@@ -415,7 +415,11 @@ o `--full`. Ambos autentican sin enviar. Solo `--send --to` con un destinatario
 o la opción 6 confirmada transmiten un correo real. Un 250 final tras DATA
 indica aceptación por el servidor. Compruebe la recepción aparte.
 
-Los informes Markdown y JSON quedan en `log/` junto a `bin/`.
+La salida resumida explica el resultado, la acción recomendada y los códigos.
+Por ejemplo, SMTP 535 durante AUTH indica autenticación rechazada. Use
+`--verbose` para ampliar una prueba o la opción 8 para revisar el último
+resultado sin repetirla. Los informes Markdown y JSON contienen el detalle
+y quedan en `log/` junto a `bin/`. [Validación del diagnóstico](docs/etapas/27_diagnostico_mailcheck.md).
 Consulte el [manual de instalación, menú, Gmail y códigos de salida](docs/mailcheck.md),
 la [guía del emisor de alarmas](docs/correo.md) y el
 [informe técnico de MailCheck](docs/etapas/26_mailcheck.md).
