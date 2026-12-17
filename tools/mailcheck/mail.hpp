@@ -1,0 +1,17 @@
+#pragma once
+#include <curl/curl.h>
+#include <string>
+#include <vector>
+using std::string;
+struct Settings {
+    string host, security = "tls", user, pass, from, to;
+    int port = 465, timeout = 6;
+};
+struct Result {
+    int port = 0, code = 0, transport = 0;
+    long smtp = 0;
+    double dns = 0, tcp = 0, tls = 0, total = 0;
+    string phase = "CONEXION", capabilities, security;
+    bool authenticated = false;
+};
+Result probe(const Settings &, const string &);

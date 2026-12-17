@@ -6,7 +6,9 @@ Se conserva --server con URL, IPv6 entre corchetes, --config, --ports y --timeou
 Sin argumentos se abre el menú. Los scripts deben usar --check.
 El lector INI del driver determina la última sección ordenada. Se omiten
 los valores predeterminados privados del driver. La configuración es de solo lectura.
-El motor usa libcurl con TLS verificado. El diagnóstico ejecuta EHLO y NOOP.
+El motor usa libcurl con TLS verificado. El diagnóstico ejecuta EHLO mediante CONNECT_ONLY.
 AUTH requiere confirmación SMTP 235. Solo --send habilita el envío.
 Se registran categorías, tiempos y capacidades conocidas, nunca conversaciones SMTP.
 Las pruebas requieren servidores locales, certificados temporales y datos ficticios.
+
+## 2. Implementa diagnóstico SMTP con TLS y confirmación de autenticación
