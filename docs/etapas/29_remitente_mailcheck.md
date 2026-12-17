@@ -11,7 +11,7 @@ No se cambia el archivo ni la rutina del driver.
 Cloud x86_64, compilación con -Wformat=2 y -Werror. Pasaron 27 pruebas.
 Se verificaron menú y CLI, sobre y cabecera, alias, configuración intacta
 y rechazo antes de conectar cuando no hay dirección utilizable.
-La aceptación por Gmail y la recepción siguen pendientes.
+La [validación posterior en A030](30_validacion_gmail.md) confirmó la aceptación y la recepción.
 
 Desde la raíz de la copia de pruebas en la rama 1.4.0:
 
