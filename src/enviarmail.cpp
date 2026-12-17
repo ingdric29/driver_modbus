@@ -250,8 +250,13 @@ int smtp_attempt(storigen origen, stdestino destino, bool &retry) {
             replaceAll(html_template,
                        "<li><strong>Valor:</strong> {{alarm_value}} {{value_unit}}</li>", "");
         }
+        if (destino.recovery)
+            replaceAll(html_template, "Fecha y hora de activación:", "Fecha y hora de desactivación:");
+        if (destino.restored && destino.restored->load())
+            replaceAll(html_template, "</ul>",
+                       "<li><strong>Estado al momento del envío:</strong> Restablecida</li></ul>");
         replaceAll(html_template, "{{system_name}}", GLOBAL_nombre_concentrador);
-        replaceAll(html_template, "{{alarm_date}}", fecha_para_emails_local());
+        replaceAll(html_template, "{{alarm_date}}", destino.event_date.empty() ? fecha_para_emails_local() : destino.event_date);
         replaceAll(html_template, "{{alarm_description}}", destino.cuerpo2.c_str());
         replaceAll(html_template, "{{alarm_value}}", destino.cuerpo3.c_str());
         replaceAll(html_template, "{{value_unit}}", destino.cuerpo4.c_str());

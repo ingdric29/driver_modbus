@@ -30,6 +30,9 @@ int cls_email::enviar() {
     int res;
     stdestino LOCAL_destino;
     LOCAL_destino.context = context.empty() ? "directorio=" + std::to_string(id) : context;
+    LOCAL_destino.restored = restored;
+    LOCAL_destino.event_date = event_date;
+    LOCAL_destino.recovery = recovery;
     LOCAL_destino.to = to;
     LOCAL_destino.cc = cc;
     LOCAL_destino.asunto = asunto;

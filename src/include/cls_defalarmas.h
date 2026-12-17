@@ -8,6 +8,8 @@
 #ifndef CLS_DEFALARMAS
 #define CLS_DEFALARMAS
 
+#include <atomic>
+#include <memory>
 #include "cls_equipos.h"
 #include "cls_cmd.h"
 
@@ -40,6 +42,7 @@ class cls_defalarmas {
     bool ejecutado_activar_cmd;
     bool ejecutado_desactivar_cmd;
     bool ejecutado_activar_email;
+    std::shared_ptr<std::atomic<bool>> restored;
     bool ejecutado_desactivar_email;
     bool ejecutado_activar_bd;
     bool ejecutado_desactivar_bd;

@@ -9,6 +9,8 @@
 
 #define ESTRUCTURAS
 
+#include <atomic>
+#include <memory>
 #include "cls_equipos.h"
 #include "string"
 #include "time.h"
@@ -49,6 +51,9 @@ struct storigen {
 };
 
 struct stdestino {
+    std::shared_ptr<std::atomic<bool>> restored;
+    std::string event_date;
+    bool recovery = false;
     std::string context; // Alarm/directory identifiers, never credentials.
     std::string to;
     std::string cc;

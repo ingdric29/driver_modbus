@@ -6,6 +6,7 @@
  * agregación heredada.
  */
 
+#include <set>
 #include "include/driver_services.h"
 #include "include/cls_defalarmas.h"
 #include "include/conversiones.h"
@@ -39,8 +40,13 @@ int cls_defalarmas::ejecutar_accion(const string &accionstr, bool alarmaactivada
     vector_accion = split1(accionstr, ';');
     string accion1 = "";
     stringstream ss1;
-    stres valorAlarma;
-    int res_leertag2;
+    if (!alarmaactivada && restored) {
+        restored->store(true);
+        restored.reset();
+    }
+    const bool send_mail = alarmaactivada ? !ejecutado_activar_email : !ejecutado_desactivar_email;
+    string event_date, value, unit;
+    std::set<int> recipients;
     try {
         for (std::vector<std::string>::size_type i = 0; i < vector_accion.size(); i++) {
             ordenencontrada = false;
@@ -94,73 +100,34 @@ int cls_defalarmas::ejecutar_accion(const string &accionstr, bool alarmaactivada
                         indicestr = accion1.substr(inicio + 6, fin - inicio - 6);
                         indice = email_buscarid(cast_string_to_int(indicestr));
                         if (emaillist && (indice >= 0) && (indice < GLOBAL_contador_directorio)) {
+                            if (!send_mail || !recipients.insert(indice).second)
+                                continue;
+                            if (event_date.empty()) {
+                                event_date = fecha_para_emails_local();
+                                if (alarmaactivada && !restored)
+                                    restored = std::make_shared<std::atomic<bool>>(false);
+                                stres sample;
+                                if (!clsvalorAlarma.empty() &&
+                                    leertag2(clsdispositivo, clsvalorAlarma, &sample) == 0 &&
+                                    sample.time_fechatiempo > 0) {
+                                    value = cast_double_to_string(sample.valorfloat, 2);
+                                    unit = sample.unidad;
+                                }
+                            }
                             cls_email notification = emaillist[indice];
                             notification.context =
                                 "alarma=" + std::to_string(id) + " dispositivo=" + clsdispositivo +
                                 " directorio=" + indicestr +
                                 (alarmaactivada ? " evento=activar" : " evento=desactivar");
-                            //"activar   : " + expresionactivar + "[ " + expresionactivar_numerica + " ]"
-
-                            //"desactivar: " + expresiondesactivar + "[ " + expresiondesactivar_numerica + " ]"
-
-                            if (alarmaactivada == true) {
-
-                                notification.asunto =
-                                    "Alarma | " + descripcion + " | " + GLOBAL_nombre_concentrador;
-
-                                notification.mensaje =
-                                    "Fecha y hora: " + fecha_para_emails_local_es();
-                                notification.mensaje1 =
-                                    "Tipo: 	Alarma activada en " + GLOBAL_nombre_concentrador;
-                                notification.mensaje2 = descripcion;
-                                //notification.mensaje3 = "Dispositivo	: " + clsdispositivo;
-                                //notification.mensaje4 = "Direccion ip / origen	: " + clsorigen;
-                                //notification.mensaje5 = "Registro				: " + clsregistro;
-                                //notification.mensaje6 = "Causa: " + expresionactivar + "[ " + expresionactivar_numerica + " ]";
-                                res_leertag2 =
-                                    leertag2(clsdispositivo, clsvalorAlarma, &valorAlarma);
-                                if ((res_leertag2 == 0) && (valorAlarma.time_fechatiempo > 0)) {
-                                    notification.mensaje3 =
-                                        cast_double_to_string(valorAlarma.valorfloat, 2);
-                                    notification.mensaje4 = valorAlarma.unidad;
-                                } else {
-                                    notification.mensaje3 = "";
-                                    notification.mensaje4 = "";
-                                }
-
-                                if (ejecutado_activar_email == false) {
-                                    res_email = notification.enviar();
-                                }
-
-                            } else {
-
-                                notification.asunto = "Alarma desactivada | " + descripcion +
-                                                      " | " + GLOBAL_nombre_concentrador;
-                                notification.mensaje =
-                                    "Fecha y hora: " + fecha_para_emails_local_es();
-                                notification.mensaje1 =
-                                    "Tipo: 	Alarma desactivada en " + GLOBAL_nombre_concentrador;
-                                notification.mensaje2 = descripcion;
-                                //notification.mensaje3 = "Dispositivo	: " + clsdispositivo;
-                                //notification.mensaje4 = "Direccion ip / origen	: " + clsorigen;
-                                //notification.mensaje5 = "Registro				: " +  clsregistro;
-
-                                //notification.mensaje6 = "Causa: " + expresiondesactivar + "[ " + expresiondesactivar_numerica + " ]";
-                                res_leertag2 =
-                                    leertag2(clsdispositivo, clsvalorAlarma, &valorAlarma);
-                                if ((res_leertag2 == 0) && (valorAlarma.time_fechatiempo > 0)) {
-                                    notification.mensaje3 =
-                                        cast_double_to_string(valorAlarma.valorfloat, 2);
-                                    notification.mensaje4 = valorAlarma.unidad;
-                                } else {
-                                    notification.mensaje3 = "";
-                                    notification.mensaje4 = "";
-                                }
-                                if (ejecutado_desactivar_email == false) {
-                                    res_email = notification.enviar();
-                                }
-                            }
-
+                            notification.event_date = event_date;
+                            notification.restored = restored;
+                            notification.recovery = !alarmaactivada;
+                            notification.asunto = (alarmaactivada ? "Alarma | " : "Alarma desactivada | ") +
+                                                  descripcion + " | " + GLOBAL_nombre_concentrador;
+                            notification.mensaje2 = descripcion;
+                            notification.mensaje3 = value;
+                            notification.mensaje4 = unit;
+                            res_email = notification.enviar();
                         } else {
                             res_email = -1;
                             imprimir_mensaje("No configured EMAIL recipient for ID " + indicestr,

@@ -10,6 +10,8 @@
 
 #define CLS_EMAIL
 
+#include <atomic>
+#include <memory>
 #include <string>
 #include "estructuras.h"
 
@@ -21,6 +23,9 @@ class cls_email {
 
     int id;
     string context;
+    std::shared_ptr<std::atomic<bool>> restored;
+    std::string event_date;
+    bool recovery = false;
     string from;
     string to;
     string cc;
