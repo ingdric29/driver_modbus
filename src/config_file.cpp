@@ -98,11 +98,18 @@ int loadconfigdb() {
         GLOBAL_periodo_revision_alarmas =
             cast_string_to_double(reader.Get(*sectionsIt, "periodo_revision_alarmas", "60"));
 
-        GLOBAL_email_origen.from = reader.Get(*sectionsIt, "smtp_from", "automonitor@cd-solec.com");
-        GLOBAL_email_origen.username =
-            reader.Get(*sectionsIt, "smtp_usuario", "automonitor@cd-solec.com");
-        GLOBAL_email_origen.password = reader.Get(*sectionsIt, "smtp_pass", "automa2424.e");
-        GLOBAL_email_origen.smtp = reader.Get(*sectionsIt, "smtp_servidor", "smtps://cd-solec.com");
+        auto &mail = GLOBAL_email_origen;
+        mail.from = reader.Get(*sectionsIt, "smtp_from", "Automonitor");
+        mail.username = reader.Get(*sectionsIt, "smtp_usuario", "");
+        mail.password = reader.Get(*sectionsIt, "smtp_pass", "");
+        mail.smtp = reader.Get(*sectionsIt, "smtp_servidor", "");
+        mail.ca_file = reader.Get(*sectionsIt, "smtp_ca_file", "");
+        auto seconds = [&](const char *key, long fallback, long maximum) {
+            long value = reader.GetInteger(*sectionsIt, key, fallback);
+            return value > 0 && value <= maximum ? value : fallback;
+        };
+        mail.connect_seconds = seconds("smtp_connect_timeout", 10, 120);
+        mail.timeout_seconds = seconds("smtp_timeout", 30, 300);
 
         GLOBAL_direccionip_dns = reader.Get(*sectionsIt, "direccionip_dns", "1.0.0.1");
 

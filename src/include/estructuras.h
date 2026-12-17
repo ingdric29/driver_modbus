@@ -43,6 +43,9 @@ struct storigen {
     std::string username;
     std::string password;
     std::string smtp;
+    std::string ca_file;
+    long connect_seconds = 10;
+    long timeout_seconds = 30;
 };
 
 struct stdestino {

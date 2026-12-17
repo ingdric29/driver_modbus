@@ -27,7 +27,7 @@
 #include <limits>
 #include <locale>
 
-#define SKIP_PEER_VERIFICATION 1
+
 
 using namespace std;
 
@@ -181,8 +181,8 @@ void log_email_result(CURL *curl, CURLcode result, const storigen &origen,
     std::ostringstream log;
     log.imbue(std::locale::classic());
     log << (result == CURLE_OK ? "INFO: SMTP: " : "ERROR: SMTP: ") << context
-        << " modo=EMISOR_ORIGINAL"
-        << " limites=libcurl_original"
+        << " modo=TLS_VERIFICADO"
+        << " limites_s=" << origen.connect_seconds << "/" << origen.timeout_seconds
         << " codigo=" << result << " smtp=" << smtp_code << std::fixed << std::setprecision(1)
         << " dns_ms=" << dns * 1000 << " conexion_ms=" << tcp * 1000 << " tls_ms=" << tls * 1000
         << " total_ms=" << total * 1000;
@@ -212,10 +212,11 @@ static bool mailbox(const string &v) {
 int enviar_email(storigen origen, stdestino destino) {
     if (!mailbox(origen.from))
         origen.from = origen.username;
-    if (!mailbox(origen.from) || !mailbox(destino.to) ||
+    if ((origen.smtp.find("smtps://") != 0 && origen.smtp.find("smtp://") != 0) ||
+        !mailbox(origen.from) || !mailbox(destino.to) ||
         (!destino.cc.empty() && !mailbox(destino.cc)) ||
         destino.asunto.find_first_of("\r\n\0", 0, 3) != string::npos) {
-        email_log.registrarError("ERROR: SMTP: " + smtp_context(destino) + " dirección o asunto inválido");
+        email_log.registrarError("ERROR: SMTP: " + smtp_context(destino) + " servidor, dirección o asunto inválido");
         return -1;
     }
     string html_template = cargarPlantillaHTML(dir_plantilla_html);
@@ -273,9 +274,14 @@ int enviar_email(storigen origen, stdestino destino) {
         curl_easy_setopt(curl, CURLOPT_PASSWORD, origen.password.c_str());
         curl_easy_setopt(curl, CURLOPT_URL, origen.smtp.c_str());
 
-#ifdef SKIP_PEER_VERIFICATION
-        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
-#endif
+        curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+        curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, origen.connect_seconds);
+        curl_easy_setopt(curl, CURLOPT_TIMEOUT, origen.timeout_seconds);
+        curl_easy_setopt(curl, CURLOPT_USE_SSL, static_cast<long>(CURLUSESSL_ALL));
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+        if (!origen.ca_file.empty())
+            curl_easy_setopt(curl, CURLOPT_CAINFO, origen.ca_file.c_str());
 
         curl_easy_setopt(curl, CURLOPT_MAIL_FROM, origen.from.c_str());
         recipients = curl_slist_append(recipients, destino.to.c_str());
