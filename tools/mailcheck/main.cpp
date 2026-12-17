@@ -46,6 +46,8 @@ static Report run(Settings s, string mode, const Options &o) {
     if (mode != "check" && (!o.ports.empty() || o.repeat != 1))
         throw 2;
     validate(s, mode);
+    if (mode != "check" && o.ask && s.user.empty())
+        throw 3;
     if (mode != "check" && (o.ask || (!s.user.empty() && s.pass.empty())))
         password(s);
     Report report;
@@ -75,7 +77,7 @@ static Report run(Settings s, string mode, const Options &o) {
     for (auto &r : report.rows)
         if (r.code != report.status)
             report.status = 13;
-    display(report, o.verbose);
+    display(report, o.verbose || mode == "full");
     if (o.exporting)
         save(report, o.file, o.format);
     return report;
@@ -260,6 +262,7 @@ static int cli(int argc, char **argv) {
     if (mode == "menu")
         return menu(s, o);
     if (mode == "show-config") {
+        validate(s, "check");
         show(s);
         return 0;
     }

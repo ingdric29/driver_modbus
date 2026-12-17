@@ -36,7 +36,7 @@ void endpoint(Settings &s, string v) {
     }
     if (!v.empty() && v.back() == '/')
         v.pop_back();
-    if (v.find_first_of("/@?#") != string::npos)
+    if (v.empty() || v.find_first_of("/@?#") != string::npos)
         throw 3;
     auto sep = v.find(':', v[0] == '[' ? v.find(']') : 0);
     if (sep != string::npos) {

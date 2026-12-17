@@ -136,6 +136,21 @@ class MailcheckTests(unittest.TestCase):
         self.assertEqual((data['exitos'], data['fallos']), (2, 2))
         self.assertNotIn(b'AUTH', s.commands)
 
+    def test_server_change_drops_stored_password(self):
+        old = self.server()
+        other = Server(self.cert, self.key)
+        self.addCleanup(other.close)
+        self.call('--auth', '--port', str(other.port), code=3)
+        self.call('--manual', '--server', f'smtps://127.0.0.1:{other.port}',
+                  '--ask-pass', '--send', '--from', USER, '--to', USER, code=3)
+        self.assertFalse(old.commands or other.commands)
+
+    def test_refuses_log_symlink(self):
+        self.server()
+        (self.root / 'log').symlink_to(self.root, target_is_directory=True)
+        self.call('--export', 'escape.md', code=12)
+        self.assertFalse((self.root / 'escape.md').exists())
+
     def test_timeout(self):
         self.server(tls_delay=1.3)
         self.call('--timeout', '1', code=11)
