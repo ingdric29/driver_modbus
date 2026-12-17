@@ -418,6 +418,10 @@ o `--full`. Ambos autentican sin enviar. Solo `--send --to` con un destinatario
 o la opción 6 confirmada transmiten un correo real. Un 250 final tras DATA
 indica aceptación por el servidor. Compruebe la recepción aparte.
 
+Si `smtp_from` identifica al dispositivo o está vacío, MailCheck puede usar
+el correo del usuario SMTP como [remitente alternativo](docs/mailcheck.md#selección-del-remitente).
+Esta regla no cambia el emisor de alarmas.
+
 La salida resumida explica el resultado, la acción recomendada y los códigos.
 Por ejemplo, SMTP 535 durante AUTH indica autenticación rechazada. Use
 `--verbose` para ampliar una prueba o la opción 8 para revisar el último

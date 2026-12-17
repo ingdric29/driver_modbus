@@ -178,7 +178,7 @@ permite usar la opción 2. Una ruta explícita inválida produce un error.
 | `smtp_servidor` | URL `smtps://host:465` para TLS implícito o `smtp://host:587` para STARTTLS. Sin puerto, los valores son 465 y 25 respectivamente. |
 | `smtp_usuario` | Identidad de acceso. En Gmail, correo completo. |
 | `smtp_pass` | Clave almacenada. Se puede sustituir temporalmente con `--ask-pass`. |
-| `smtp_from` | Remitente autorizado para la prueba de envío. Puede diferir del usuario si el proveedor admite el alias. |
+| `smtp_from` | Remitente preferido si contiene un correo simple. Puede ser un alias autorizado. |
 
 `--server` por sí solo omite el archivo predeterminado. Con `--config` explícito
 se carga ese archivo primero. Cambiar host, puerto, seguridad o usuario descarta
@@ -191,6 +191,24 @@ Restrinja el acceso a la configuración al usuario del servicio. Revoque
 credenciales expuestas. No se admite OAuth 2.0. La validación TLS utiliza
 las autoridades de confianza del sistema o el archivo PEM indicado mediante
 `SSL_CERT_FILE`. Use únicamente certificados de confianza.
+
+### Selección del remitente
+
+En la opción 6 y en `--send`, MailCheck utiliza, en este orden:
+
+1. El remitente explícito de `--from` o de la opción 2. Si es inválido,
+   se devuelve el código 3 para evitar enviar con una identidad inesperada.
+2. La dirección en `smtp_from`, si cumple el formato simple de MailCheck.
+3. El usuario SMTP activo si es un correo válido. Así, cuando
+   `smtp_from=Automonitor-A030`, se utiliza el correo de `smtp_usuario`.
+
+La opción 1 y `--show-config` indican «Usuario SMTP (alternativo)» cuando
+corresponde. Al enviar aparece un aviso. Se usa la dirección en el sobre
+SMTP y en la cabecera From. No se incluye el nombre del dispositivo en
+el mensaje ni se modifica el INI. Si no hay un correo utilizable, el envío
+se detiene con código 3 antes de conectar. La validación es de formato.
+El servidor decide si autoriza el remitente. Esta regla solo se aplica
+a MailCheck. El emisor de alarmas del driver usa su configuración original.
 
 ## Gmail
 

@@ -41,7 +41,9 @@ o smtps:// para TLS implícito. Un nombre sin esquema usa TLS/465 por defecto.
 
 --auth y --full comprueban también AUTH (235) sin enviar. --full incluye
 el detalle de conexión automáticamente. Solo --send --to dirección transmite
-el mensaje de prueba. Debe existir remitente (--from). Sin usuario ni clave
+el mensaje de prueba. MailCheck prioriza --from y luego smtp_from. Si el campo del INI
+falta o no es una dirección simple, intenta usar el correo del usuario SMTP.
+El driver conserva su propia lógica. Sin usuario ni clave
 el modo de envío sirve para relés autorizados sin autenticación. La respuesta
 250 al final de DATA acredita aceptación. Verifique la recepción por separado.
 No incluye OAuth. El driver conserva su propia política TLS.
