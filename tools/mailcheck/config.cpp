@@ -1,0 +1,126 @@
+#include "mail.hpp"
+#include "INIReader.h"
+#include <arpa/inet.h>
+#include <unistd.h>
+#include <termios.h>
+#include <signal.h>
+#include <iostream>
+#include <climits>
+string root() {
+    char path[PATH_MAX];
+    auto n = readlink("/proc/self/exe", path, sizeof path);
+    if (n <= 0 || n >= PATH_MAX)
+        throw 3;
+    string dir(path, n);
+    dir.resize(dir.rfind('/'));
+    return dir.substr(0, dir.rfind('/'));
+}
+int number(const string &v, int low, int high) {
+    if (v.empty() || v.size() > 9 || v.find_first_not_of("0123456789") != string::npos)
+        throw 2;
+    int i = std::stoi(v);
+    if (i < low || i > high)
+        throw 2;
+    return i;
+}
+void endpoint(Settings &s, string v) {
+    Settings next = s;
+    if (v.compare(0, 8, "smtps://") == 0) {
+        next.security = "tls";
+        next.port = 465;
+        v.erase(0, 8);
+    } else if (v.compare(0, 7, "smtp://") == 0) {
+        next.security = "starttls";
+        next.port = 25;
+        v.erase(0, 7);
+    }
+    if (!v.empty() && v.back() == '/')
+        v.pop_back();
+    auto sep = v.find(':', v[0] == '[' ? v.find(']') : 0);
+    if (sep != string::npos) {
+        next.port = number(v.substr(sep + 1), 1, 65535);
+        v.resize(sep);
+    }
+    if (v.empty() || v.size() > 253)
+        throw 3;
+    if (v[0] == '[') {
+        in6_addr addr;
+        if (v.back() != ']' || inet_pton(AF_INET6, v.substr(1, v.size() - 2).c_str(), &addr) != 1)
+            throw 3;
+    } else
+        for (unsigned char c : v)
+            if (!isalnum(c) && c != '.' && c != '-')
+                throw 3;
+    if (v != s.host || next.port != s.port || next.security != s.security)
+        next.pass.clear();
+    next.host = v;
+    s = next;
+}
+void load(Settings &s, const string &path) {
+    INIReader ini(path);
+    auto sections = ini.GetSections();
+    if (ini.ParseError() || sections.empty())
+        throw 3;
+    auto field = [&](string key) { return ini.Get(*sections.rbegin(), key, ""); };
+    auto url = field("smtp_servidor");
+    if (url.find("smtp://") != 0 && url.find("smtps://") != 0)
+        throw 3;
+    try {
+        endpoint(s, url);
+    } catch (int) {
+        throw 3;
+    }
+    s.user = field("smtp_usuario");
+    s.pass = field("smtp_pass");
+    s.from = field("smtp_from");
+}
+void identity(Settings &s, const string &user) {
+    if (s.user != user)
+        s.pass.clear();
+    s.user = user;
+}
+void password(Settings &s) {
+    if (!isatty(STDIN_FILENO))
+        throw 3;
+    termios saved;
+    if (tcgetattr(0, &saved))
+        throw 3;
+    auto hidden = saved;
+    hidden.c_lflag &= ~(ECHO | ECHONL);
+    sigset_t block, old;
+    sigemptyset(&block);
+    for (int sig : {SIGINT, SIGTERM, SIGTSTP, SIGHUP, SIGQUIT})
+        sigaddset(&block, sig);
+    std::cerr << "Contraseña temporal (oculta): " << std::flush;
+    if (sigprocmask(SIG_BLOCK, &block, &old))
+        throw 3;
+    bool ok = !tcsetattr(0, TCSAFLUSH, &hidden);
+    if (ok) {
+        ok = bool(std::getline(std::cin, s.pass));
+        tcsetattr(0, TCSANOW, &saved);
+    }
+    sigprocmask(SIG_SETMASK, &old, nullptr);
+    std::cerr << "\n";
+    if (!ok || s.pass.empty())
+        throw 3;
+}
+static bool mailbox(const string &v) {
+    auto at = v.find('@');
+    return at != string::npos && at > 0 && at + 1 < v.size() && at == v.rfind('@') &&
+           v.size() <= 254 &&
+           v.find_first_not_of(
+               "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.+_@-") ==
+               string::npos;
+}
+void validate(const Settings &s, const string &mode) {
+    if (s.host.empty() || (s.security != "tls" && s.security != "starttls" && s.security != "none"))
+        throw 3;
+    if (mode == "check")
+        return;
+    if (mode == "send" && (!mailbox(s.from) || !mailbox(s.to)))
+        throw 3;
+    if (mode == "send" && s.user.empty() && s.pass.empty())
+        return;
+    if (s.user.empty() || s.security == "none" || s.user.find_first_of("\r\n") != string::npos)
+        throw 3;
+}

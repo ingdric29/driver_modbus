@@ -15,3 +15,10 @@ struct Result {
     bool authenticated = false;
 };
 Result probe(const Settings &, const string &);
+int number(const string &, int, int);
+void endpoint(Settings &, string);
+void load(Settings &, const string &);
+void identity(Settings &, const string &);
+void password(Settings &);
+void validate(const Settings &, const string &);
+string root();

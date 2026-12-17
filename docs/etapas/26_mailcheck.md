@@ -12,3 +12,5 @@ Se registran categorías, tiempos y capacidades conocidas, nunca conversaciones 
 Las pruebas requieren servidores locales, certificados temporales y datos ficticios.
 
 ## 2. Implementa diagnóstico SMTP con TLS y confirmación de autenticación
+
+## 3. Aísla la configuración temporal y protege las credenciales SMTP
