@@ -9,13 +9,6 @@
 #include <map>
 #include <unistd.h>
 using namespace std;
-static const char help[] = R"(AutoMonitor MailCheck 1.0.0
---menu | --show-config | --check | --auth | --send | --full (autenticación sin envío)
---config ARCHIVO | --manual   --server HOST|URL   --port N   --security tls|starttls|none
---user USUARIO --ask-pass --from CORREO --to CORREO --timeout 1..30
---check [--ports 465,587] [--repeat 1..100 --interval 1..3600]
---verbose --export [nombre.md|nombre.json] --format md|json --version --help
-Sin argumentos abre el menú. Solo --send envía. Exporta en log/.)";
 struct Options {
     vector<int> ports;
     int repeat = 1, interval = 1;
@@ -228,7 +221,8 @@ static int cli(int argc, char **argv) {
         if (args.count(key))
             throw LocalError{2, "Opción repetida."};
         if (key == "help") {
-            cout << help << "\n";
+            if (argc > i + 2 || !showHelp(i + 1 < argc ? argv[i + 1] : ""))
+                throw LocalError{2, "Tema de ayuda inválido. Use --help all para ver el manual."};
             return 0;
         }
         if (key == "version") {

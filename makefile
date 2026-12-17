@@ -51,7 +51,7 @@ $(BIN_DIR)/automonitorctl: tools/automonitorctl.py src/include/version.h
 $(BIN_DIR)/version.h: src/include/version.h
 	@mkdir -p $(@D)
 	install -m 644 $< $@
-MAILCHECK_SRC := tools/mailcheck/main.cpp tools/mailcheck/config.cpp tools/mailcheck/smtp.cpp tools/mailcheck/report.cpp src/INIReader.cpp src/ini.c
+MAILCHECK_SRC := tools/mailcheck/help.cpp tools/mailcheck/main.cpp tools/mailcheck/config.cpp tools/mailcheck/smtp.cpp tools/mailcheck/report.cpp src/INIReader.cpp src/ini.c
 $(BIN_DIR)/automonitor-mailcheck: $(MAILCHECK_SRC) tools/mailcheck/mail.hpp src/include/INIReader.h src/include/ini.h
 	@mkdir -p $(@D)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(MAILCHECK_SRC) $(LDFLAGS) $(LIBS) -lcurl -o $@

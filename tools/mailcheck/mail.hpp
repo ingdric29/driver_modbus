@@ -42,3 +42,4 @@ struct LocalError {
     int code;
     const char *reason;
 };
+bool showHelp(const string &);
