@@ -31,6 +31,7 @@ class Server:
         self.offer_starttls = offer_starttls
         self.tls_delay = tls_delay
         self.reject_envelope = reject_envelope
+        self.auth_error = b'535 wrong fixture credentials\r\n'
         self.expected_auth = expected_auth
         self.commands, self.messages, self.errors = [], [], []
         self.auth_payloads, self.envelopes = [], []
@@ -113,7 +114,7 @@ class Server:
                             if len(line.split()) >= 3:
                                 self.auth_payloads.append(line.split(b' ', 2)[2])
                             if self.reject_auth:
-                                connection.sendall(b'535 wrong fixture credentials\r\n')
+                                connection.sendall(self.auth_error)
                             elif len(line.split()) >= 3:
                                 connection.sendall(self.auth_response(line.split(b' ', 2)[2]))
                             else:

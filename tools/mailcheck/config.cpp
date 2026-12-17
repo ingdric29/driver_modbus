@@ -19,8 +19,13 @@ int number(const string &v, int low, int high) {
     if (v.empty() || v.size() > 9 || v.find_first_not_of("0123456789") != string::npos)
         throw 2;
     int i = std::stoi(v);
-    if (i < low || i > high)
-        throw 2;
+    if (i < low || i > high) {
+        if (high == 65535)
+            throw LocalError{2, "Puerto fuera del intervalo 1–65535."};
+        if (high == 30)
+            throw LocalError{2, "El tiempo de espera debe estar entre 1 y 30 segundos."};
+        throw LocalError{2, "Número de rondas o intervalo fuera de rango."};
+    }
     return i;
 }
 void endpoint(Settings &s, string v) {
@@ -134,6 +139,6 @@ void validate(const Settings &s, const string &mode) {
         throw LocalError{3, "Falta el usuario SMTP."};
     if (s.security == "none")
         throw LocalError{3, "Autenticación bloqueada sin cifrado."};
-    if (s.user.empty() || s.security == "none" || s.user.find_first_of("\r\n") != string::npos)
+    if (s.user.find_first_of("\r\n") != string::npos)
         throw 3;
 }

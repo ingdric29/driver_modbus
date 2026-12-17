@@ -91,6 +91,48 @@ class MailcheckTests(unittest.TestCase):
         self.assertEqual(len(s.messages), 1)
         self.assertNotIn(b'AUTH', s.commands)
 
+    def test_auth_summary_and_detail(self):
+        s = self.server(reject_auth=True)
+        phrase = '535 5.7.8 Username and Password not accepted.'
+        s.auth_error = (phrase + '\r\n').encode()
+        r = subprocess.run([self.binary], input='5\n8\n9\nmd\n9\njson\n0\n',
+                           env=self.env, text=True, capture_output=True, timeout=8, check=True)
+        self.assertEqual(s.commands.count(b'AUTH'), 1)
+        self.assertFalse(s.messages)
+        summary, detail = r.stdout.split('Opción [0-9]', 1)
+        self.assertIn('Autenticación rechazada', summary)
+        self.assertIn('codigo=7  curl=67  smtp=535', summary)
+        for word in ['COMPROBACIONES', 'Posibles causas', phrase, 'SISTEMA']:
+            self.assertNotIn(word, summary)
+            self.assertIn(word, detail)
+        self.assertNotIn('min/media/max', r.stdout)
+        md = next((self.root/'log').glob('*.md')).read_text()
+        self.assertIn(phrase, md)
+        row = json.loads(next((self.root/'log').glob('*.json')).read_text())['intentos'][0]
+        self.assertEqual(row['codigo_extendido'], '5.7.8')
+        self.assertEqual(row['respuesta_smtp'], phrase)
+        for field in ('tipo', 'descripcion', 'posibles_causas', 'recomendacion'):
+            self.assertTrue(row[field])
+            self.assertIn(row[field], md)
+
+    def test_private_reply(self):
+        s = self.server(reject_auth=True)
+        s.auth_error = f'535 5.7.8 {USER} {PASS} \x1b[31m tokenXYZ\r\n'.encode()
+        for name in ('a.json','b.md'):
+            out = self.call('--auth', '--verbose', '--export', name, code=7)
+            text = (self.root/'log'/name).read_text()
+            for secret in (USER, PASS, 'tokenXYZ', '\x1b'):
+                self.assertNotIn(secret, text+out)
+            self.assertIn('5.7.8', text)
+        self.assertEqual(json.loads((self.root/'log/a.json').read_text())['intentos'][0]['respuesta_smtp'], '')
+
+    def test_unsupported_and_temporary_auth(self):
+        s = self.server(authenticate=False)
+        self.assertIn('sin confirmar', self.call('--auth', code=7))
+        s = self.server(reject_auth=True)
+        s.auth_error = b'454 4.7.0 Service unavailable\r\n'
+        self.assertIn('temporalmente', self.call('--auth', code=7))
+
     def test_rejections(self):
         self.server(reject_auth=True)
         self.assertIn('535', self.call('--auth', code=7))
@@ -155,9 +197,16 @@ class MailcheckTests(unittest.TestCase):
         self.call('--export', 'escape.md', code=12)
         self.assertFalse((self.root / 'escape.md').exists())
 
+    def test_local_diagnostics(self):
+        self.assertIn('no encontrado', self.call('--config', self.cfg, code=3))
+        self.assertIn('Opción desconocida', self.call('--unknown', code=2))
+        self.assertIn('incompatible', self.call('--check', '--to', USER, code=2))
+        self.assertIn('1 y 30', self.call('--timeout', '31', '--server', 'localhost', code=2))
+        self.assertIn('Puerto fuera', self.call('--port', '65536', '--server', 'localhost', code=2))
+
     def test_timeout(self):
         self.server(tls_delay=1.3)
-        self.call('--timeout', '1', code=11)
+        self.assertIn('Tiempo de espera agotado', self.call('--timeout', '1', code=11))
 
     def test_menu_layout(self):
         s = self.server()

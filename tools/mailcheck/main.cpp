@@ -226,7 +226,7 @@ static int cli(int argc, char **argv) {
             throw 2;
         key.erase(0, 2);
         if (args.count(key))
-            throw 2;
+            throw LocalError{2, "Opción repetida."};
         if (key == "help") {
             cout << help << "\n";
             return 0;
@@ -237,16 +237,16 @@ static int cli(int argc, char **argv) {
         }
         if (actions.count(key)) {
             if (!mode.empty())
-                throw 2;
+                throw LocalError{2, "Elija una sola operación."};
             mode = key;
         } else if (values.count(key) ||
                    (key == "export" && i + 1 < argc && string(argv[i + 1]).find("--") != 0)) {
             if (++i >= argc || string(argv[i]).find("--") == 0)
-                throw 2;
+                throw LocalError{2, "Falta el valor de una opción."};
             args[key] = argv[i];
             continue;
         } else if (key != "manual" && key != "ask-pass" && key != "verbose" && key != "export")
-            throw 2;
+            throw LocalError{2, "Opción desconocida."};
         args[key] = "";
     }
     auto has = [&](string k) { return args.count(k) > 0; };
@@ -257,7 +257,7 @@ static int cli(int argc, char **argv) {
         (mode != "check" && (has("ports") || has("repeat"))) || (has("format") && !has("export")) ||
         (has("export") && (mode == "menu" || mode == "show-config")) ||
         (has("to") && mode != "send") || (has("ask-pass") && mode == "check"))
-        throw 2;
+        throw LocalError{2, "Combinación de argumentos incompatible."};
     Options o;
     o.ask = has("ask-pass");
     o.verbose = has("verbose");
@@ -267,7 +267,7 @@ static int cli(int argc, char **argv) {
     if (has("format")) {
         o.format = args["format"];
         if (o.format != "json" && o.format != "md")
-            throw 2;
+            throw LocalError{2, "Formato inválido. Use md o json."};
     }
     if (has("repeat"))
         o.repeat = number(args["repeat"], 1, 100);

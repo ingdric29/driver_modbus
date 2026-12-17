@@ -298,9 +298,17 @@ Diagnosis diagnose(const Result &r) {
                 "AUTH no disponible o métodos incompatibles.",
                 "Revise las capacidades y la política SMTP."};
     case 8:
+        if (r.smtp >= 400)
+            return {"Remitente rechazado", "El servidor rechazó la dirección de origen.",
+                    "Dirección inválida o alias no autorizado.",
+                    "Revise el remitente y sus permisos."};
         return {"Fallo del remitente", "No se confirmó la dirección de origen.",
                 "Dirección inválida o alias no autorizado.", "Revise el remitente y sus permisos."};
     case 9:
+        if (r.smtp >= 400)
+            return {"Destinatario rechazado", "El servidor rechazó la dirección de destino.",
+                    "Buzón no disponible o retransmisión restringida.",
+                    "Compruebe la dirección y los permisos de envío."};
         return {"Fallo del destinatario", "No se confirmó la dirección de destino.",
                 "Buzón no disponible o retransmisión restringida.",
                 "Revise el destinatario y los permisos de envío."};
