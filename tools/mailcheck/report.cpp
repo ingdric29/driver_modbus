@@ -15,11 +15,17 @@ static string clean(string v) {
             c = '_';
     return v;
 }
-static string stamp(const char *fmt, time_t t = time(nullptr)) {
+enum class Stamp { Filename, Report };
+static string stamp(Stamp kind, time_t t = time(nullptr)) {
     char buf[100];
     tm local;
-    localtime_r(&t, &local);
-    strftime(buf, sizeof buf, fmt, &local);
+    if (!localtime_r(&t, &local))
+        throw 1;
+    const auto length = kind == Stamp::Filename
+                            ? strftime(buf, sizeof buf, "%Y%m%d_%H%M%S", &local)
+                            : strftime(buf, sizeof buf, "%Y-%m-%d %H:%M:%S %z", &local);
+    if (!length)
+        throw 1;
     return buf;
 }
 static const char *tip(int n) {
@@ -60,7 +66,7 @@ static string render(const Report &report, bool json, bool verbose) {
     else
         out << "# AutoMonitor MailCheck\n\n";
     field("version", "1.0.0");
-    field("fecha", stamp("%Y-%m-%d %H:%M:%S %z", report.started));
+    field("fecha", stamp(Stamp::Report, report.started));
     field("equipo", clean(u.nodename));
     field("arquitectura", clean(u.machine));
     field("sistema", clean(os));
@@ -124,7 +130,7 @@ void save(const Report &r, string name, string fmt) {
         throw 12;
     string ext = "." + fmt;
     if (name.empty())
-        name = "mailcheck_" + stamp("%Y%m%d_%H%M%S") + "_" + to_string(getpid()) + ext;
+        name = "mailcheck_" + stamp(Stamp::Filename) + "_" + to_string(getpid()) + ext;
     if (name.size() <= ext.size() || name.front() == '.' || name.find('/') != string::npos ||
         clean(name) != name || name.substr(name.size() - ext.size()) != ext)
         throw 12;

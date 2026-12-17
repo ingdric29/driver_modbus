@@ -1,5 +1,6 @@
 """MailCheck 1.0.0: real executable and isolated SMTP fixtures, no external network."""
 import json
+from datetime import datetime
 import os
 from pathlib import Path
 import pty
@@ -124,6 +125,7 @@ class MailcheckTests(unittest.TestCase):
             self.call('--export', name, code=12)
             self.assertEqual(text, file.read_text())
         data = json.loads((self.root / 'log/a.json').read_text())
+        datetime.strptime(data['fecha'], '%Y-%m-%d %H:%M:%S %z')
         self.assertEqual(data['intentos'][0]['smtp'], 235)
         self.call('--export', '../bad.md', code=12)
         self.assertFalse((self.root / 'bad.md').exists())
@@ -132,7 +134,9 @@ class MailcheckTests(unittest.TestCase):
         s = self.server(False)
         self.call('--ports', f'{s.port},1', '--repeat', '2', '--interval', '1',
                   '--export', '--format', 'json', code=13)
-        data = json.loads(next((self.root / 'log').glob('*.json')).read_text())
+        report = next((self.root / 'log').glob('*.json'))
+        self.assertRegex(report.name, r'^mailcheck_\d{8}_\d{6}_\d+\.json$')
+        data = json.loads(report.read_text())
         self.assertEqual((data['exitos'], data['fallos']), (2, 2))
         self.assertNotIn(b'AUTH', s.commands)
 

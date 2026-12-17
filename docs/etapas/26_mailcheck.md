@@ -103,3 +103,12 @@ incluidas las 15 pruebas de MailCheck, perfiles SQL de Siemens y Modbus
 y correo simulado. El SHA-256 de configdb.cfg se conservó. El ejecutable
 distribuido es idéntico al probado y anuncia MailCheck 1.0.0. El paquete
 no contiene configdb.cfg. No se enviaron mensajes externos.
+
+### Corrección durante la validación A030
+
+Se reprodujo en Cloud el aviso de formato no literal de strftime observado
+en ARM64. Los dos formatos ahora son literales y se comprueba el resultado
+de la conversión. Compilación x86_64 con -Wall -Wextra -Wformat=2 -Werror
+y 15 pruebas aprobadas con TZ=America/Caracas, incluida la verificación
+de fecha con zona y nombre automático. Recompilar en A030 con
+`make -B bin/automonitor-mailcheck` tras actualizar la rama.
