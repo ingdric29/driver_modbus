@@ -148,3 +148,7 @@ en cada envío. El resultado de ambas versiones debe coincidir exactamente.
 También se prueban una descripción de 120 kB con ASan/UBSan, una negociación
 TLS lenta, AUTH rechazado y rechazo tras DATA. Ningún correo sale a Internet.
 La aceptación real en la Raspberry sigue necesitando el resultado del servidor.
+
+## Medición opcional en el correo de alarma
+
+La plantilla estándar omite la viñeta Valor cuando falta la medición. El cero se muestra. Véase [el criterio y sus pruebas](etapas/31_valor_opcional_alarma.md).

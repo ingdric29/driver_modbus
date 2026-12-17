@@ -43,6 +43,28 @@ class TransportTests(unittest.TestCase):
         self.assertNotIn('AddressSanitizer', output)
         return result.returncode, output
 
+    def test_optional_alarm_measurement(self):
+        server = Server(self.cert, self.key)
+        try:
+            url = 'smtps://127.0.0.1:{}'.format(server.port)
+            for payload, value in [('empty', None), ('spaces', None), ('zero', b'0.00'),
+                                   ('false', b'false'), ('small', b'280 V')]:
+                with self.subTest(payload=payload):
+                    result, output = self.send(url, payload)
+                    self.assertEqual(result, 0, output)
+                    message = server.messages[-1]
+                    self.assertIn(b'voltage spike', message)
+                    self.assertNotIn(b'UNIDAD_SIN_VALOR', message)
+                    self.assertNotIn(b'{{alarm_value}}', message)
+                    self.assertNotIn(b'{{value_unit}}', message)
+                    self.assertEqual(message.count(b'<li>'), 2 if value is None else 3)
+                    if value is None:
+                        self.assertNotIn(b'Valor:', message)
+                    else:
+                        self.assertIn(b'<strong>Valor:</strong> ' + value, message)
+        finally:
+            server.close()
+
     def test_actual_original_and_current_senders_match(self):
         for payload in ('small', 'cc'):
             server = Server(self.cert, self.key)

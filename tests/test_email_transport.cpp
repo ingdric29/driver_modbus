@@ -28,6 +28,14 @@ int main(int argc, char** argv) {
     destination.cuerpo2 = std::string(argv[2]) == "large"
         ? std::string(120000, 'X') + "END_LARGE_DESCRIPTION" : "voltage spike";
     destination.cuerpo3 = "280"; destination.cuerpo4 = "V";
+    const std::string scenario(argv[2]);
+    if (scenario == "empty" || scenario == "spaces") {
+        destination.cuerpo3 = scenario == "empty" ? "" : " \t ";
+        destination.cuerpo4 = scenario == "empty" ? "" : "UNIDAD_SIN_VALOR";
+    } else if (scenario == "zero" || scenario == "false") {
+        destination.cuerpo3 = scenario == "zero" ? "0.00" : "false";
+        destination.cuerpo4.clear();
+    }
     const int result = enviar_email(origin, destination);
     std::cout << "RESULT=" << result << std::endl;
     curl_global_cleanup();

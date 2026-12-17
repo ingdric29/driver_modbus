@@ -209,6 +209,12 @@ int enviar_email(storigen origen, stdestino destino) {
     }
 
     else {
+        // Ambas transiciones usan la misma plantilla. Quitar la fila antes de
+        // insertar datos de la alarma para no modificar el texto de la descripción.
+        if (destino.cuerpo3.find_first_not_of(" \t\r\n\f\v") == string::npos) {
+            replaceAll(html_template,
+                       "<li><strong>Valor:</strong> {{alarm_value}} {{value_unit}}</li>", "");
+        }
         replaceAll(html_template, "{{system_name}}", GLOBAL_nombre_concentrador);
         replaceAll(html_template, "{{alarm_date}}", fecha_para_emails_local());
         replaceAll(html_template, "{{alarm_description}}", destino.cuerpo2.c_str());
