@@ -76,78 +76,72 @@ la bandeja de entrada. Solo cambiar `smtp_servidor` por una opción compatible
 con las instrucciones del proveedor. La configuración SMTP se carga al iniciar
 el driver: modificarla requiere un reinicio controlado de esa instancia.
 
-## Rutina de envío original restaurada
+## Driver V1.4.1
 
-Se toma directamente la rutina `enviar_email` del commit inicial `0c80b7f`,
-incluida la construcción del mensaje y las opciones SMTP de libcurl:
+El driver conserva la decisión de cada alarma en `accionactivar` y
+`acciondesactivar`. Si la segunda no contiene EMAIL, el restablecimiento
+no genera otro correo. El envío pasa a un hilo independiente de adquisición
+y de comandos. Cada entrada EMAIL del directorio conserva sus destinatarios
+To y Cc en el mismo mensaje.
+
+### Configuración
+
+Añadir o ajustar estas claves en la sección existente de `configdb.cfg`,
+sin duplicarlas. Reiniciar el driver para aplicar los ajustes. Las claves
+nuevas son opcionales y exclusivas del driver.
 
 ```ini
-smtp_servidor=smtps://p3plzcpnl463001.prod.phx3.secureserver.net
+smtp_servidor=smtps://smtp.gmail.com:465
+smtp_from=Automonitor
+smtp_usuario=cuenta@example.org
+smtp_attempts=0,30,120,300,600
+smtp_ttl=900
+smtp_connect_timeout=10
+smtp_timeout=30
 ```
 
-La URL SMTPS sin puerto usa el 465 de libcurl, como antes. Se revierte la
-sustitución por STARTTLS/587 del commit `f6f22ae` en la configuración versionada.
-La prueba anterior por 587 confirmó TLS, pero los registros posteriores
-mostraron `codigo=67 smtp=535 etapa=AUTH`: no confirmó autenticación ni entrega.
+Usar el servidor y la cuenta autorizados del sitio. Mantener `smtp_pass`
+en el archivo local protegido. Para Gmail utilizar una contraseña de aplicación
+cuando la cuenta lo requiera. El driver ya no recurre a credenciales integradas.
+Se muestra Automonitor como nombre. Si smtp_from contiene un buzón simple,
+se usa para el sobre SMTP, From y Reply-To. Si contiene el nombre del equipo,
+se usa smtp_usuario como buzón. To y Cc admiten una dirección simple cada uno.
 
-El emisor deja de establecer CONNECTTIMEOUT y TIMEOUT. Se retiran del cargador
-las opciones `smtp_timeout_conexion` y `smtp_timeout_total` añadidas durante
-el diagnóstico; si permanecen en un archivo local, se ignoran. Se conservan
-los tiempos predeterminados de libcurl (conexión predeterminada de la biblioteca
-y sin límite total añadido por la aplicación). Una operación de correo en
-curso puede prolongar el cierre del proceso, como en el emisor original.
+- `smtps://` activa TLS implícito. `smtp://` requiere STARTTLS, por ejemplo
+  en 587. Se comprueban el nombre y la cadena de confianza. Para una autoridad
+  privada, `smtp_ca_file` permite indicar un archivo PEM de confianza.
+- Los límites están en segundos. La conexión admite 1 a 120 y el intento
+  completo 1 a 300. Los valores fuera de rango usan sus predeterminados.
+- `smtp_attempts` admite hasta 20 tiempos enteros crecientes desde el evento,
+  empezando en 0 y menores de 86400. Usar solo 0 para un único intento.
+  Una lista inválida recupera la predeterminada.
+- `smtp_ttl` admite 1 a 86400 segundos. No se inicia un intento al vencer la
+  ventana. Se omiten tiempos iguales o superiores a ella. El último intento
+  predeterminado empieza a los diez minutos si el consumidor está disponible.
+  Los quince minutos limitan retrasos de cola. No hay un sexto intento.
 
-Se restablece también la política TLS heredada: con la configuración original
-no se verifica la cadena del certificado (`SSL_VERIFYPEER=0`), pero continúa
-la comprobación del nombre (`SSL_VERIFYHOST=2`). SMTPS sigue cifrando la conexión.
-Se retiran `smtp_ca_file` y la imposición de STARTTLS añadidos durante los
-intentos de reparación. El emisor vuelve a utilizar la URL tal como la usaba
-el original. La configuración restaurada usa SMTPS para cifrar el envío.
+### Incidencias y seguimiento
 
-Se restaura la lectura de los cuatro campos SMTP y sus valores por defecto
-del cargador original. Los valores presentes en configdb.cfg se mantienen,
-al igual que todos los campos de base de datos.
-Se mantienen los resultados de error correctos, el buffer de subida seguro,
-los logs por alarma y la aceptación por el servidor como condición de éxito.
-La traza SMTP verbosa permanece desactivada para no volcar autenticación ni
-cuerpos de mensajes en la consola del driver.
+`log/smtp.log` registra contexto, intento, resultado libcurl, respuesta SMTP
+y tiempos. Rota de forma independiente al superar 1 MiB. Un 250 final
+confirma aceptación del servidor. Verificar la recepción en el buzón.
 
-## Actualización y comprobación
+| Resultado | Comportamiento |
+|---|---|
+| DNS, conexión, desconexión o timeout antes de transferir el cuerpo | Reintentar según calendario |
+| Rechazo explícito 4xx | Reintentar |
+| 535, otros 5xx, certificado inválido o configuración inválida | Finalizar y corregir la causa |
+| Transferencia iniciada sin confirmación final ni rechazo explícito | Marcar entrega incierta y revisar el buzón antes de repetir |
 
-```bash
-cd ~/driver_modbus
-git pull --ff-only origin automonitor-modbus-driver-V1.2.0-pruebas
-make -j2
-```
+La cola admite hasta 511 pendientes más un envío en curso. Al saturarse
+descarta y registra el nuevo envío. El cierre espera la operación en curso
+y descarta pendientes. La cola reside en memoria y no escribe estados en SQL.
 
-Comprobar la URL SMTP de la configuración local si se editó manualmente.
-Detener la instancia existente con SIGINT/SIGTERM y arrancar una sola instancia
-actualizada desde `bin`. No ejecutar el binario nuevo encima del existente.
-
-El log mantiene alarma, dispositivo, directorio, resultado cURL/SMTP y tiempos.
-El modo `EMISOR_ORIGINAL limites=libcurl_original` identifica esta restauración.
-`INFO: SMTP: ... aceptado por el servidor` confirma la aceptación del mensaje;
-no garantiza su llegada a la bandeja de entrada. Si persiste `smtp=535`, el
-servidor está rechazando AUTH y la restauración no permite afirmar que el
-correo quedó resuelto. No publicar contraseñas para comprobar ese resultado.
-
-## Equivalencia con el original
-
-Se restauran la fecha y las cabeceras originales, el formato multipart/related,
-la plantilla y sus sustituciones, Cc y la declaración de contenido del emisor
-inicial. Las diferencias que se conservan son el callback acotado al buffer,
-el resultado de error si falla la inicialización de cURL y el registro compacto
-de los resultados sin activar trazas de autenticación ni volcados del cuerpo.
-
-La prueba compila tanto el emisor actual como una copia sin modificaciones de
-`0c80b7f:src/enviarmail.cpp`, guardada en `tests/fixtures/original_enviarmail.cpp`.
-Ambos envían a un servidor TLS de loopback con credenciales ficticias y una
-fecha fija. Se comparan la autenticación SASL, MAIL FROM, RCPT TO y los bytes
-del mensaje completo, con y sin Cc. Solo se normaliza Message-ID, que es único
-en cada envío. El resultado de ambas versiones debe coincidir exactamente.
-También se prueban una descripción de 120 kB con ASan/UBSan, una negociación
-TLS lenta, AUTH rechazado y rechazo tras DATA. Ningún correo sale a Internet.
-La aceptación real en la Raspberry sigue necesitando el resultado del servidor.
+La fecha y la medición corresponden al evento original. Si se confirma el
+restablecimiento antes de preparar el correo pendiente, la plantilla estándar
+añade la línea de estado Restablecida. Una nueva activación tiene su propio
+estado. Las plantillas personalizadas deben conservar los marcadores y la
+lista HTML de la plantilla distribuida.
 
 ## Medición opcional en el correo de alarma
 

@@ -4,6 +4,14 @@ Este historial distingue funciones disponibles de propuestas pendientes.
 La versión de producto sigue el formato MAYOR.MENOR.PARCHE. La versión 1 del
 protocolo JSON del monitor es independiente de la versión del producto.
 
+## Driver 1.4.1
+
+- Separa el envío SMTP del procesamiento de alarmas, con calendario configurable,
+  vencimiento, registro rotativo y conservación de la fecha y la medición.
+- Exige TLS verificado, configura tiempos máximos y conserva Automonitor como
+  remitente visible. Revisar credenciales locales y certificados antes de migrar.
+- [Documentación](docs/correo.md) e [informe](docs/smtp-v1.4.1.md).
+
 ## MailCheck 1.0.0
 
 - Sustituye el diagnóstico Python por C++11/libcurl con menú, autenticación,

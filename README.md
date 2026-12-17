@@ -4,7 +4,7 @@
 [Informe de jornada — 17 de diciembre de 2026](docs/registro_2026-12-17.md) ·
 [Informe de jornada — 17 de noviembre de 2026](docs/registro_2026-11-17.md).
 
-**Versión: 1.4.0.** Ver [CHANGELOG.md](CHANGELOG.md).
+**Versión 1.4.1** · [Informe SMTP](docs/smtp-v1.4.1.md) · [Validación en Raspberry](docs/validacion-raspberry-v1.4.1.md). Ver [CHANGELOG.md](CHANGELOG.md).
 
 Driver C++ para adquisición de variables industriales, evaluación de alarmas y
 registro de datos. Soporta Siemens S7, Modbus TCP, Modbus RTU y lectura serie RS232; utiliza
@@ -18,7 +18,7 @@ barra de progreso, ejecutables en `bin/`, distribución sin fuentes y las tres
 etapas de modularización. El código propio incluye encabezados y contratos
 comentados. Orquesta y los scripts antiguos de autoinicio fueron retirados.
 
-La versión de producto es **1.4.0**. La rama estable y `main` no incorporan todavía
+La versión de aquella jornada era **1.4.0**. La rama estable y `main` no incorporan todavía
 estos cambios. Las comprobaciones cloud pasaron en Linux con recursos simulados;
 la validación de operación en la Raspberry corresponde a la instalación local.
 
@@ -47,22 +47,22 @@ mixtas con Modbus: [alcance y configuración](docs/siemens_s7.md#alarmas-y-event
 | Rama | Uso y diferencias |
 |---|---|
 | `main` | Versión histórica. Compila hacia `bin/automonitorv1`; incluye binarios y objetos ARM64 versionados. No incluye `automonitorctl` ni la suite de pruebas de la rama mejorada. |
-| `automonitor-driver-V1.4.0` | Desarrollo mejorado: ejecutables en `bin` y objetos en `.build`, monitor SSH, reutilización de conexiones Modbus, agrupación de registros compatibles, métricas, pruebas y correcciones del emisor de correo. |
+| `automonitor-driver-V1.4.1` | Desarrollo mejorado: ejecutables en `bin` y objetos en `.build`, monitor SSH, reutilización de conexiones Modbus, agrupación de registros compatibles, métricas, pruebas y correcciones del emisor de correo. |
 
 Los comandos de `bin`, monitor y pruebas de este documento corresponden a
-`automonitor-driver-V1.4.0`. No están disponibles en `main` sin incorporar esos
+`automonitor-driver-V1.4.1`. No están disponibles en `main` sin incorporar esos
 cambios. Antes de cambiar de rama, conserva cualquier modificación local:
 
 ```bash
 git status --short
 git branch --show-current
 # Solo con el trabajo local guardado:
-git switch automonitor-driver-V1.4.0
+git switch automonitor-driver-V1.4.1
 ```
 
 ## Guía paso a paso en Raspberry: instalación, pruebas y arranque
 
-Esta guía corresponde a `automonitor-driver-V1.4.0`. Ejecutar cada paso en orden;
+Esta guía corresponde a `automonitor-driver-V1.4.1`. Ejecutar cada paso en orden;
 si un comando falla, detenerse y revisar su salida antes de continuar.
 
 ### 1. Preparar la instalación o actualizar una existente
@@ -79,8 +79,8 @@ cd ~/driver_modbus
 cp -p configdb.cfg "$HOME/configdb.cfg.backup-$(date +%Y%m%d-%H%M%S)"
 git status --short
 git fetch origin --tags
-git switch automonitor-driver-V1.4.0
-git pull --ff-only origin automonitor-driver-V1.4.0
+git switch automonitor-driver-V1.4.1
+git pull --ff-only origin automonitor-driver-V1.4.1
 ```
 
 Si Git informa cambios incompatibles o conflictos, detenerse y conservarlos.
@@ -93,7 +93,7 @@ Para una instalación nueva, instalar Git si hace falta y clonar la rama:
 ```bash
 sudo apt-get update
 sudo apt-get install -y git
-git clone --branch automonitor-driver-V1.4.0 \
+git clone --branch automonitor-driver-V1.4.1 \
   https://github.com/ingdric29/driver_modbus.git ~/driver_modbus
 cd ~/driver_modbus
 ```
@@ -144,7 +144,7 @@ Solo si termina correctamente, comprobar la identificación y ejecutar la suite:
 make test
 ```
 
-En esta entrega ambos deben mostrar la versión de producto `1.4.0`; el driver
+En esta entrega ambos deben mostrar la versión de producto `1.4.1`; el driver
 muestra también commit y fecha UTC de compilación. Compilar como usuario normal,
 sin `sudo make`. La suite usa servidores locales y pseudoterminales: valida
 software, pero no sustituye las pruebas con equipos físicos.
@@ -311,8 +311,8 @@ los referencia, revisar y migrar esa configuración antes de actualizar la
 instalación activa. El nuevo instalador no configura arranque automático.
 
 En la rama mejorada, SIGINT/SIGTERM solicitan parada ordenada. Las operaciones
-de red en curso pueden retrasarla, especialmente SMTP, que conserva los tiempos
-predeterminados de libcurl sin un límite total añadido. No se garantiza la
+de red en curso pueden retrasarla, especialmente si hay un envío SMTP en curso
+con un límite total de 30 segundos por defecto. No se garantiza la
 persistencia de muestras que todavía estén pendientes en memoria.
 
 ## Monitor SSH: automonitorctl
@@ -351,38 +351,19 @@ se reinicia visualmente al detectar otro proceso/generación. «Tags válidos/s�
 «peticiones Modbus/s» y cumplimiento agregado del período son mejoras propuestas,
 no indicadores ya implementados con esos nombres.
 
-## Correo de alarmas y antecedente de configuración
+## Correo de alarmas en V1.4.1
 
-Los campos SMTP son `smtp_servidor`, `smtp_usuario`, `smtp_pass` y `smtp_from`.
-Usar el servidor y modo TLS que corresponden a la cuenta y al proveedor. SMTPS
-suele usar TLS implícito en 465; STARTTLS es otro modo y no debe suponerse
-intercambiable cambiando únicamente el puerto.
+El driver envía en segundo plano, verifica el certificado TLS y registra
+cada intento en `log/smtp.log`. Conserva el nombre Automonitor y la medición
+original. Respeta las acciones de activación y desactivación de la base de datos.
 
-Durante el diagnóstico de una instalación Raspberry, la versión antigua enviaba
-y la nueva devolvía `codigo=67 smtp=535 etapa=AUTH`. Se comprobó lo siguiente:
+Los fallos temporales permiten hasta cinco intentos dentro de quince minutos.
+La cola se pierde al reiniciar. Antes de actualizar, revisar el servidor,
+las credenciales y la confianza en la autoridad certificadora del sitio.
 
-1. Ambas instalaciones leían archivos `configdb.cfg` distintos.
-2. Usuario, contraseña y remitente coincidían; `smtp_servidor` difería.
-3. Se respaldó la configuración nueva y se copió únicamente el servidor de la
-   instalación que funcionaba. Después se reinició el driver nuevo.
-4. El servidor respondió `codigo=0 smtp=250` y el usuario confirmó recepción.
-
-**La solución fue corregir el servidor SMTP; no modificar el código ni las
-credenciales.** No copiar una URL universal: conservar la válida para cada cuenta.
-Los hashes distintos de archivos completos no prueban por sí solos diferencias
-en credenciales; comparar los campos efectivos sin imprimir secretos.
-
-La rama mejorada conserva una corrección importante de `payload_source`: respeta
-el tamaño del buffer de libcurl y continúa los mensajes largos por fragmentos.
-Evita escrituras fuera de memoria sin cambiar el contenido previsto. También
-incorpora contexto por alarma, códigos y tiempos SMTP, desactiva la traza verbosa
-y devuelve error si libcurl no se inicializa. Se conserva el Message-ID generado
-por mensaje. El envío real confirmado funcionó con estas mejoras.
-
-La política TLS heredada desactiva la verificación de cadena del certificado;
-no debe confundirse cifrado con validación completa del servidor. Configurar CA
-y restaurar esa verificación es una mejora pendiente, no una solución al error
-535. No desactivar más verificaciones para resolver problemas de autenticación.
+- [Configuración, calendario y diagnóstico](docs/correo.md#driver-v141)
+- [Informe de pruebas](docs/smtp-v1.4.1.md)
+- [Validación en Raspberry Pi](docs/validacion-raspberry-v1.4.1.md)
 
 ## AutoMonitor MailCheck 1.0.0
 
