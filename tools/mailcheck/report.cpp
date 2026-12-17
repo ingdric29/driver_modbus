@@ -28,22 +28,17 @@ static string stamp(Stamp kind, time_t t = time(nullptr)) {
         throw 1;
     return buf;
 }
-static const char *tip(int n) {
-    static const char *tips[] = {"OK",
-                                 "Error interno",
-                                 "Argumentos",
-                                 "Configuración",
-                                 "Compruebe DNS",
-                                 "Revise puerto y respuesta SMTP",
-                                 "Revise certificado, reloj y modo TLS",
-                                 "Revise usuario, contraseña de aplicación y métodos AUTH",
-                                 "Revise remitente",
-                                 "Revise destinatario",
-                                 "Servidor rechazó el mensaje",
-                                 "Tiempo agotado. Revise conectividad",
-                                 "Error de exportación",
-                                 "Resultados mixtos"};
-    return tips[n];
+static string systemName(const utsname &u) {
+    string line;
+    ifstream release("/etc/os-release");
+    while (getline(release, line))
+        if (line.find("PRETTY_NAME=") == 0) {
+            string name = line.substr(12);
+            if (name.size() >= 2 && name.front() == '"' && name.back() == '"')
+                name = name.substr(1, name.size() - 2);
+            return clean(name);
+        }
+    return clean(u.sysname);
 }
 static string checks(const Result &r) {
     ostringstream out;
@@ -127,43 +122,37 @@ static string textReport(const Report &report, bool verbose, bool markdown) {
         auto info = curl_version_info(CURLVERSION_NOW);
         out << "\nSISTEMA\nMailCheck 1.0.0  |  " << stamp(Stamp::Report, report.started) << "  |  "
             << report.mode << "\n"
-            << clean(u.nodename) << "  |  " << clean(u.sysname) << "  |  " << clean(u.machine)
+            << clean(u.nodename) << "  |  " << systemName(u) << "  |  " << clean(u.machine)
             << "\nlibcurl " << clean(info->version) << "  |  "
             << clean(info->ssl_version ? info->ssl_version : "sin TLS") << "\n";
     }
+    if (markdown) {
+        string body = out.str(), md;
+        istringstream rows(body);
+        string line;
+        while (getline(rows, line))
+            md += line + (line.empty() ? "\n" : "  \n");
+        return md;
+    }
     return out.str();
 }
-static string render(const Report &report, bool json, bool verbose) {
+static string jsonReport(const Report &report) {
     utsname u = {};
     uname(&u);
-    string os = u.sysname, line;
-    ifstream release("/etc/os-release");
-    while (getline(release, line))
-        if (line.find("PRETTY_NAME=") == 0)
-            os = line.substr(12);
     auto info = curl_version_info(CURLVERSION_NOW);
     ostringstream out;
-    auto field = [&](string k, string v) {
-        if (json)
-            out << "\"" << k << "\":\"" << v << "\",\n";
-        else
-            out << k << " = " << v << "\n";
-    };
-    if (json)
-        out << "{\n";
-    else
-        out << "# AutoMonitor MailCheck\n\n";
+    auto field = [&](string k, string v) { out << "\"" << k << "\":\"" << v << "\",\n"; };
+    out << "{\n";
     field("version", "1.0.0");
     field("fecha", stamp(Stamp::Report, report.started));
     field("equipo", clean(u.nodename));
     field("arquitectura", clean(u.machine));
-    field("sistema", clean(os));
+    field("sistema", systemName(u));
     field("libcurl", clean(info->version));
     field("TLS", clean(info->ssl_version ? info->ssl_version : "sin TLS"));
     field("servidor", report.host);
     field("modo", report.mode);
-    if (json)
-        out << "\"intentos\":[\n";
+    out << "\"intentos\":[\n";
     double sum = 0, lo = 0, hi = 0;
     int ok = 0;
     for (auto &r : report.rows) {
@@ -176,38 +165,22 @@ static string render(const Report &report, bool json, bool verbose) {
             ++ok;
         }
         out << fixed << setprecision(2);
-        if (json) {
-            if (&r != &report.rows.front())
-                out << ",\n";
-            out << "{\"puerto\":" << r.port << ",\"codigo\":" << r.code
-                << ",\"curl\":" << r.transport << ",\"smtp\":" << r.smtp << ",\"seguridad\":\""
-                << r.security << "\",\"etapa\":\"" << r.phase << "\",\"capacidades\":\""
-                << r.capabilities << "\",\"detalle\":\"" << tip(r.code)
-                << "\",\"dns_ms\":" << 1000 * r.dns << ",\"tcp_ms\":" << 1000 * r.tcp
-                << ",\"tls_ms\":" << 1000 * r.tls << ",\"total_ms\":" << ms << "}";
-        } else {
-            out << "\n- " << r.port << " " << r.security << " " << r.phase << " codigo=" << r.code
-                << " curl=" << r.transport << " smtp=" << r.smtp << " " << ms << " ms "
-                << tip(r.code);
-            if (!r.code && r.security != "none")
-                out << " certificado verificado";
-            if (r.transport == CURLE_PEER_FAILED_VERIFICATION)
-                out << " certificado no valido";
-            if (verbose)
-                out << "\n  Tiempos acumulados en ms DNS " << r.dns * 1000 << " TCP "
-                    << r.tcp * 1000 << " TLS " << r.tls * 1000 << " EHLO " << r.capabilities;
-            out << "\n";
-        }
+        auto d = diagnose(r);
+        if (&r != &report.rows.front())
+            out << ",\n";
+        out << "{\"puerto\":" << r.port << ",\"codigo\":" << r.code << ",\"curl\":" << r.transport
+            << ",\"smtp\":" << r.smtp << ",\"seguridad\":\"" << r.security << "\",\"etapa\":\""
+            << r.phase << "\",\"capacidades\":\"" << r.capabilities << "\",\"detalle\":\""
+            << (r.code ? d.advice : "OK") << "\",\"tipo\":\"" << d.title << "\",\"descripcion\":\""
+            << d.description << "\",\"posibles_causas\":\"" << d.causes << "\",\"recomendacion\":\""
+            << d.advice << "\",\"codigo_extendido\":\"" << r.extended << "\",\"respuesta_smtp\":\""
+            << r.reply << "\",\"dns_ms\":" << 1000 * r.dns << ",\"tcp_ms\":" << 1000 * r.tcp
+            << ",\"tls_ms\":" << 1000 * r.tls << ",\"total_ms\":" << ms << "}";
     }
     double avg = ok ? sum / ok : 0, percent = 100. * ok / report.rows.size();
-    if (json)
-        out << "],\n\"resultado\":" << report.status << ",\"exitos\":" << ok
-            << ",\"fallos\":" << report.rows.size() - ok << ",\"porcentaje\":" << percent
-            << ",\"min_ms\":" << lo << ",\"media_ms\":" << avg << ",\"max_ms\":" << hi << "}\n";
-    else
-        out << "\nÉxitos " << ok << "/" << report.rows.size() << " (" << percent
-            << "%)  ms exitosos min/media/max " << lo << "/" << avg << "/" << hi << "\nResultado "
-            << report.status << " " << tip(report.status) << "\n";
+    out << "],\n\"resultado\":" << report.status << ",\"exitos\":" << ok
+        << ",\"fallos\":" << report.rows.size() - ok << ",\"porcentaje\":" << percent
+        << ",\"min_ms\":" << lo << ",\"media_ms\":" << avg << ",\"max_ms\":" << hi << "}\n";
     return out.str();
 }
 void display(const Report &r, bool verbose) { cout << textReport(r, verbose, false) << flush; }
@@ -222,7 +195,7 @@ void save(const Report &r, string name, string fmt) {
     if (name.size() <= ext.size() || name.front() == '.' || name.find('/') != string::npos ||
         clean(name) != name || name.substr(name.size() - ext.size()) != ext)
         throw LocalError{12, "Nombre de informe inválido."};
-    auto data = render(r, fmt == "json", true);
+    auto data = fmt == "json" ? jsonReport(r) : textReport(r, true, true);
     string dir = root() + "/log";
     if (mkdir(dir.c_str(), 0700) && errno != EEXIST)
         throw LocalError{12, "No se pudo crear log/."};
