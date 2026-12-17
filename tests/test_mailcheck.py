@@ -159,6 +159,21 @@ class MailcheckTests(unittest.TestCase):
         self.server(tls_delay=1.3)
         self.call('--timeout', '1', code=11)
 
+    def test_menu_layout(self):
+        s = self.server()
+        r = subprocess.run([self.binary], input='1\n\n0\n', env=self.env,
+                           capture_output=True, text=True, timeout=5, check=True)
+        self.assertEqual(r.stdout.count('AUTOMONITOR   /   MailCheck'), 2)
+        first = r.stdout.split('Elige una opción')[0].splitlines()
+        self.assertLessEqual(len(first), 24)
+        self.assertTrue(all(len(line) < 80 for line in first))
+        self.assertNotIn('\033', r.stdout)
+        self.assertNotIn(USER, r.stdout)
+        self.assertNotIn(PASS, r.stdout)
+        self.assertEqual([line.strip()[:3] for line in first if line.strip().startswith('[')],
+                         [f'[{i}]' for i in [1,2,3,4,5,6,7,8,9,0]])
+        self.assertFalse(s.commands)
+
     def test_menu(self):
         s = self.server()
         r = subprocess.run([self.binary], input='1\n3\n8\n9\nmd\n0\n', env=self.env,

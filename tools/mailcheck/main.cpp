@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstdlib>
 #include "mail.hpp"
 #include <iostream>
 #include <thread>
@@ -83,10 +84,10 @@ static Report run(Settings s, string mode, const Options &o) {
     return report;
 }
 static void show(const Settings &s) {
-    cout << "Servidor " << s.host << " Puerto " << s.port << " Seguridad " << s.security
-         << "\nUsuario " << (s.user.empty() ? "ausente" : "***") << " Clave "
-         << (s.pass.empty() ? "ausente" : "configurada") << " Remitente "
-         << (s.from.empty() ? "ausente" : "***") << "\n";
+    cout << "\n  Servidor     " << s.host << "\n  Puerto       " << s.port << "\n  Seguridad    "
+         << s.security << "\n  Usuario      " << (s.user.empty() ? "Ausente" : "***")
+         << "\n  Contraseña   " << (s.pass.empty() ? "Ausente" : "Configurada")
+         << "\n  Remitente    " << (s.from.empty() ? "Ausente" : "***") << "\n";
 }
 static void edit(Settings &s) {
     Settings t = s;
@@ -118,15 +119,51 @@ static const char *error(int code) {
            : code == 2 ? "Argumentos incorrectos. Consulte --help."
                        : "Error interno.";
 }
+static void menuHeader(const Settings &s) {
+    const char *term = getenv("TERM");
+    bool color = isatty(STDOUT_FILENO) && term && string(term) != "dumb" && !getenv("NO_COLOR");
+    const char *accent = color ? "\033[1;36m" : "";
+    const char *reset = color ? "\033[0m" : "";
+    auto section = [&](const char *title) { cout << "\n  " << accent << title << reset << "\n"; };
+    auto item = [&](int key, const char *label) {
+        cout << "    " << accent << "[" << key << "]" << reset << "  " << label << "\n";
+    };
+    cout << "\n  " << accent << "AUTOMONITOR   /   MailCheck 1.0.0" << reset
+         << "\n  ------------------------------------------------------\n"
+         << "  Servidor    " << (s.host.empty() ? "Sin configurar" : s.host) << "\n"
+         << "  Puerto      " << s.port << "  |  "
+         << (s.security == "tls"        ? "TLS implícito"
+             : s.security == "starttls" ? "STARTTLS"
+                                        : "Sin cifrado")
+         << "  |  " << s.timeout << " s\n";
+    section("CONFIGURACIÓN");
+    item(1, "Ver configuración SMTP");
+    item(2, "Editar solo para esta sesión");
+    section("DIAGNÓSTICO");
+    item(3, "Comprobar conexión");
+    item(4, "Comparar puertos");
+    item(5, "Validar credenciales");
+    item(6, "Enviar correo de prueba");
+    item(7, "Diagnóstico completo sin envío");
+    section("RESULTADOS");
+    item(8, "Ver último resultado");
+    item(9, "Exportar informe (MD / JSON)");
+    cout << "\n";
+    item(0, "Salir");
+    cout << "\n";
+}
 static int menu(Settings s, Options o) {
     Report last;
+    bool redraw = true;
     while (cin) {
-        show(s);
-        cout << "1 Configuración  2 Editar en memoria  3 Conectividad  4 Comparar puertos\n5 "
-                "Autenticar  6 Enviar prueba  7 Completo sin envío  8 Último resultado  9 Exportar "
-                " 0 Salir\n";
+        if (redraw)
+            menuHeader(s);
         try {
-            string v = prompt("Opción");
+            string v =
+                prompt(redraw ? "  Elige una opción" : "\n  Opción [0-9] o Enter para ver el menú");
+            redraw = v.empty();
+            if (redraw)
+                continue;
             if (v == "0")
                 break;
             if (v == "1") {
@@ -135,6 +172,7 @@ static int menu(Settings s, Options o) {
             }
             if (v == "2") {
                 edit(s);
+                redraw = true;
                 continue;
             }
             if (v == "8" || v == "9") {
@@ -157,8 +195,10 @@ static int menu(Settings s, Options o) {
                 if (prompt("¿Enviar correo de prueba? [s/N]") != "s")
                     continue;
             }
-            if (v != "3" && v != "5" && v != "6" && v != "7")
-                throw 2;
+            if (v != "3" && v != "5" && v != "6" && v != "7") {
+                cerr << "Opción inválida. Elige del 0 al 9.\n";
+                continue;
+            }
             last = run(s, v == "3" ? "check" : v == "5" ? "auth" : v == "6" ? "send" : "full", o);
         } catch (int e) {
             cerr << error(e) << "\n";

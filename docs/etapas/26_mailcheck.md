@@ -112,3 +112,9 @@ de la conversión. Compilación x86_64 con -Wall -Wextra -Wformat=2 -Werror
 y 15 pruebas aprobadas con TZ=America/Caracas, incluida la verificación
 de fecha con zona y nombre automático. Recompilar en A030 con
 `make -B bin/automonitor-mailcheck` tras actualizar la rama.
+
+### Menú SSH
+Opciones en filas separadas y tres grupos. Tras un resultado, Enter vuelve
+al menú y el número ejecuta directamente otra opción. NO_COLOR desactiva
+el color. Pruebas en Cloud con pseudoterminal, con y sin color, y 16 casos
+aprobados. Pendiente de comprobar en la pantalla de A030.
