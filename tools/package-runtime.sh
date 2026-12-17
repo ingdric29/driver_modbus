@@ -34,7 +34,7 @@ cat > "$output/LEEME.txt" <<'EOF'
 AUTOMONITOR - distribucion Linux
 
 Este directorio no contiene fuentes del driver, objetos, tests ni historial Git.
-Los visores Python y version.h son necesarios para las herramientas.
+El monitor Python necesita version.h. MailCheck utiliza libcurl.
 Usar en la arquitectura y sistema compatibles con la compilacion.
 Requiere Python 3, libmodbus, MySQL Connector/C++, curl y Boost
 filesystem/system. Esas bibliotecas del sistema no se incluyen.

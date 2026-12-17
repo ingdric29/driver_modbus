@@ -21,3 +21,6 @@ Las pruebas requieren servidores locales, certificados temporales y datos fictic
 
 ## 6. Pruebas
 13 casos locales aprobados con el binario C++ y servidores efímeros, incluidos TLS, AUTH, sobres SMTP, envío, errores, menú, terminal y exportación.
+
+## 7. Integración
+Make compila el ejecutable y el instalador comprueba su versión. El paquete mantiene bin/automonitor-mailcheck. Pruebas del binario optimizado aprobadas.

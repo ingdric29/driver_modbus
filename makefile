@@ -51,9 +51,10 @@ $(BIN_DIR)/automonitorctl: tools/automonitorctl.py src/include/version.h
 $(BIN_DIR)/version.h: src/include/version.h
 	@mkdir -p $(@D)
 	install -m 644 $< $@
-$(BIN_DIR)/automonitor-mailcheck: tools/automonitor-mailcheck.py
+MAILCHECK_SRC := tools/mailcheck/main.cpp tools/mailcheck/config.cpp tools/mailcheck/smtp.cpp tools/mailcheck/report.cpp src/INIReader.cpp src/ini.c
+$(BIN_DIR)/automonitor-mailcheck: $(MAILCHECK_SRC) tools/mailcheck/mail.hpp src/include/INIReader.h src/include/ini.h
 	@mkdir -p $(@D)
-	install -m 755 $< $@
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(MAILCHECK_SRC) $(LDFLAGS) $(LIBS) -lcurl -o $@
 $(TARGET): $(OBJECTS) $(SNAP7_LIBRARY)
 	@mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS) $^ $(LDFLAGS) $(LIBS) $(LDLIBS) -Wl,-rpath,'$$ORIGIN/lib' -o $@
@@ -77,7 +78,7 @@ test: all test-snap7 test-local
 	CPPFLAGS='$(CPPFLAGS)' LDFLAGS='$(LDFLAGS) $(LIBS)' bash tests/run_unit_tests.sh
 	SNAP7_LIB_DIR='$(abspath $(BIN_DIR)/lib)' CPPFLAGS='$(CPPFLAGS)' LDFLAGS='$(LDFLAGS) $(LIBS)' bash tests/run_state_test.sh
 	CPPFLAGS='$(CPPFLAGS)' LDFLAGS='$(LDFLAGS) $(LIBS)' bash tests/run_email_test.sh
-	python3 tests/test_mailcheck.py
+	MAILCHECK='$(abspath $(BIN_DIR)/automonitor-mailcheck)' python3 tests/test_mailcheck.py
 	python3 tests/test_monitor_client.py
 	python3 tests/test_sampling_migration.py
 	python3 tests/test_startup_without_license.py "$(abspath $(TARGET))"

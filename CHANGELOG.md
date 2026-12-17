@@ -4,6 +4,12 @@ Este historial distingue funciones disponibles de propuestas pendientes.
 La versión de producto sigue el formato MAYOR.MENOR.PARCHE. La versión 1 del
 protocolo JSON del monitor es independiente de la versión del producto.
 
+## MailCheck 1.0.0
+
+- Sustituye el diagnóstico Python por C++11/libcurl con menú, autenticación,
+  envío explícito y exportación privada. [Guía](docs/correo.md).
+- Para scripts sin argumentos, añadir --check. Los resultados mixtos salen con 13.
+
 ## Muestreo independiente del histórico — 2026-12-03
 
 - Lectura Modbus TCP/RTU y Siemens: prioridad de periodo_lectura del tag, general

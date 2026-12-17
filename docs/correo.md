@@ -5,36 +5,58 @@ Los errores cURL 28 (timeout) y 35 (negociación TLS) indican que el intento
 falló; por sí solos no identifican una contraseña incorrecta ni una entrega
 en spam. Comprobar primero la conexión y el modo TLS desde la Raspberry.
 
-## Diagnóstico sin enviar mensajes
+## MailCheck 1.0.0
 
-`make` instala `bin/automonitor-mailcheck`. Usa Python 3 y su biblioteca
-estándar. Puede ejecutarse con el driver trabajando, sin otra adquisición:
-
-```bash
-cd ~/driver_modbus
-./bin/automonitor-mailcheck --ports 465,587
-```
-
-Lee solamente la URL `smtp_servidor` de `configdb.cfg`; no lee ni utiliza
-credenciales SMTP. Comprueba conexión, saludo SMTP, EHLO y TLS con verificación
-del certificado. No ejecuta AUTH, MAIL FROM, RCPT TO ni DATA. La opción
-`--ports 465,587` compara TLS implícito en 465 con STARTTLS en 587 sobre el
-mismo servidor; no modifica la configuración. Sin esa opción prueba la URL
-configurada, con su protocolo y puerto exactos.
-
-También se puede indicar una ruta o un servidor confirmado por el proveedor:
+Ejecutar desde la instalación con el driver activo o detenido. Sin argumentos
+abre el menú. Para automatización usar una operación explícita.
 
 ```bash
-./bin/automonitor-mailcheck --config /ruta/configdb.cfg
-./bin/automonitor-mailcheck --server smtps://smtp.example.invalid:465
-./bin/automonitor-mailcheck --server smtp://smtp.example.invalid:587
+./bin/automonitor-mailcheck --check --ports 465,587 --repeat 3 --interval 5 --export
+./bin/automonitor-mailcheck --config /ruta/configdb.cfg --show-config
+./bin/automonitor-mailcheck --server smtps://smtp.example.invalid:465 --check
+./bin/automonitor-mailcheck --server smtp://smtp.example.invalid:587 --check
+./bin/automonitor-mailcheck --auth --ask-pass
+./bin/automonitor-mailcheck --full --ask-pass --export informe.json --format json
 ```
 
-Usar el servidor real, no `example.invalid`. No incluir usuario o contraseña
-en la URL. Por defecto cada operación de red tiene un límite de seis segundos;
-`--timeout` permite entre uno y treinta. Las comprobaciones DNS dependen del
-resolvedor del sistema. El comando devuelve 0 si alguna opción funciona, 1
-si ninguna funciona y 2 si falta configuración válida.
+El ejecutable busca configdb.cfg junto a bin/ y nunca lo modifica.
+Lee smtp_servidor, smtp_usuario, smtp_pass y smtp_from de la última sección
+en orden alfabético. --manual omite el archivo. --server sin --config usa
+solo los valores explícitos. Cambiar host, puerto, seguridad o usuario
+descarta la clave guardada. --ask-pass necesita una terminal. Nunca pase
+contraseñas en la URL ni en argumentos. --user y --from pueden ser visibles
+en la lista de procesos. El menú permite introducirlos en privado.
+
+--check ejecuta DNS, TCP, TLS y saludo sin autenticación. --ports prueba
+hasta cinco puertos en paralelo (465 TLS implícito, resto STARTTLS).
+--repeat (1 a 100) y --interval (1 a 3600 segundos entre rondas, por defecto 1)
+solo se aplican a conectividad. --timeout limita cada intento a 1..30 segundos
+(6 por defecto). --verbose muestra tiempos acumulados y capacidades conocidas.
+--port y --security permiten elegir tls, starttls o none. Este último
+solo para redes controladas sin credenciales. Use URL smtp:// para STARTTLS
+o smtps:// para TLS implícito. Un nombre sin esquema usa TLS/465 por defecto.
+
+--auth y --full comprueban también AUTH (235) sin enviar. --full incluye
+el detalle de conexión con --verbose. Solo --send --to dirección transmite
+el mensaje de prueba. Debe existir remitente (--from). Sin usuario ni clave
+el modo de envío sirve para relés autorizados sin autenticación. La respuesta
+250 al final de DATA acredita aceptación. Verifique la recepción por separado.
+No incluye OAuth. El driver conserva su propia política TLS.
+
+--export sin operación ejecuta --check. Admite nombre simple con extensión
+.md o .json y --format md|json. Usa log/ junto a bin/, sin sobrescribir.
+Revise nombres de equipo y servidor antes de compartir el informe.
+El menú exporta el último resultado sin repetir la operación.
+
+Códigos de salida del modo directo
+
+| Código | Significado |
+|---|---|
+|0|Éxito|
+|1, 2, 3|Interno, argumentos, configuración|
+|4, 5, 6|DNS, conexión/protocolo, TLS|
+|7, 8, 9, 10|Autenticación, remitente, destinatario, datos|
+|11, 12, 13|Timeout, exportación, resultados mixtos|
 
 | Resultado | Revisar |
 |---|---|

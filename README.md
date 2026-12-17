@@ -389,7 +389,7 @@ Diagnóstico sin autenticar ni enviar mensajes, en la rama mejorada:
 ./bin/automonitor-mailcheck --config /ruta/configdb.cfg --ports 465,587
 ```
 
-La herramienta valida conectividad/TLS, no credenciales ni entrega. No cambia
+[MailCheck 1.0.0](docs/correo.md) también permite autenticar y enviar una prueba con opciones explícitas. No cambia
 la configuración. Un SMTP 250 con resultado cURL 0 indica aceptación por el
 servidor; comprobar recepción aparte, incluido spam cuando corresponda.
 

@@ -115,6 +115,7 @@ fi
 paso "Verificar versiones"
 ./bin/automonitorv1 --version
 ./bin/automonitorctl --version
+./bin/automonitor-mailcheck --version
 completar_paso
 paso "Preparar distribucion con Snap7 y sus licencias, sin fuentes del driver ni configuracion privada"
 make dist
