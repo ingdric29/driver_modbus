@@ -99,6 +99,44 @@ Para volver al anterior, cierre MailCheck e instale el respaldo indicado con
 `install -m 755 RUTA_DEL_RESPALDO "$HOME/automonitor/apps/devlog.d/bin/automonitor-mailcheck"`.
 La sustitución afecta solo a esta herramienta. No requiere reiniciar el driver.
 
+## Ayuda
+
+La ayuda se incluye en el ejecutable y funciona sin conexión ni archivo INI.
+Desde la raíz de la instalación:
+
+```bash
+./bin/automonitor-mailcheck --help
+./bin/automonitor-mailcheck --help all
+./bin/automonitor-mailcheck --help errors
+```
+
+La guía rápida resume las operaciones. El manual completo incluye todos
+los temas. En línea de comandos se imprime sin pausas. Para leerlo por
+páginas en Linux puede usar `./bin/automonitor-mailcheck --help all | less`.
+Una categoría desconocida devuelve el código 2.
+
+En el menú principal pulsa **H** o **h** y Enter. Elige el número o escribe
+el nombre en inglés. Las explicaciones aparecen en español.
+
+| Tecla | Tema de `--help` | Contenido |
+|---|---|---|
+| 1 | `config` | Archivo, menú, servidor, puerto y modo TLS |
+| 2 | `auth` | Credenciales y validación sin envío |
+| 3 | `send` | Remitente, destinatario y envío real |
+| 4 | `network` | Puertos, rondas, intervalos y tiempos |
+| 5 | `export` | Informes Markdown y JSON |
+| 6 | `examples` | Ejemplos de uso |
+| 7 | `errors` | Salidas de MailCheck, libcurl, SMTP y códigos extendidos |
+| 8 | `security` | Protección de credenciales y TLS |
+| 9 | `all` | Manual completo |
+
+En temas largos pulsa Enter para avanzar o 0 para abandonar la lectura.
+Al finalizar, Enter regresa al índice. Desde el índice, 0 o Enter vuelve
+al menú principal. La ayuda conserva la configuración temporal y el último
+resultado. Por ejemplo, tras un rechazo SMTP 535, consulta **H → 7**,
+vuelve al menú principal y pulsa **8** para revisar el intento sin autenticar
+otra vez. El catálogo es orientativo y no altera la clasificación del motor.
+
 ## Menú
 
 Sin argumentos se abre el menú. También se puede elegir el archivo de otra
@@ -119,6 +157,7 @@ instalación. Ajuste la ruta antes de ejecutar.
 | 7 | Ejecuta la conexión y autenticación con detalle de tiempos y capacidades. No envía. |
 | 8 | Muestra el último diagnóstico con detalle, sin repetirlo. |
 | 9 | Guarda el último resultado en `md` o `json`. Enter elige Markdown. |
+| H | Abre el [índice de ayuda](#ayuda). |
 | 0 | Sale y descarta los cambios temporales. |
 
 Tras una operación, pulse Enter para volver a dibujar el menú o escriba otra
@@ -197,7 +236,7 @@ Para automatizar, indique la operación explícitamente.
 
 | Opción | Comportamiento |
 |---|---|
-| `--help`, `--version` | Muestran ayuda o identificación y terminan. |
+| `--help`, `--version` | Muestran ayuda o identificación y terminan. Se admite `--help TEMA`. |
 | `--menu`, `--show-config` | Abren el menú o imprimen la configuración protegida. |
 | `--check`, `--auth`, `--full` | Conexión, autenticación o autenticación detallada. Ninguna envía. |
 | `--send` | Transmite un mensaje fijo. Requiere remitente y `--to`. Sin usuario ni clave admite relés autorizados. |

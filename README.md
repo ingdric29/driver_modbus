@@ -400,7 +400,10 @@ make bin/automonitor-mailcheck &&
 ./bin/automonitor-mailcheck --menu
 ```
 
-Sin argumentos también abre el menú. **Actualice los scripts que antes lo
+Sin argumentos también abre el menú. Pulsa **H** para consultar la ayuda
+sin repetir el diagnóstico. En la terminal, usa `--help` para la guía rápida,
+`--help all` para el manual y `--help errors` para interpretar códigos
+de MailCheck, libcurl y SMTP. [Lista de temas](docs/mailcheck.md#ayuda). **Actualice los scripts que antes lo
 invocaban sin argumentos** para que usen `--check`. Estos ejemplos comprueban
 conectividad sin autenticar ni enviar mensajes:
 
