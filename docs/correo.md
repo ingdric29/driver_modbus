@@ -7,6 +7,9 @@ en spam. Comprobar primero la conexión y el modo TLS desde la Raspberry.
 
 ## MailCheck 1.0.0
 
+Consulte el [manual completo de MailCheck](mailcheck.md) para instalar la
+herramienta, utilizar el menú, probar Gmail y analizar los informes.
+
 Ejecutar desde la instalación con el driver activo o detenido. Sin argumentos
 abre el menú. Para automatización usar una operación explícita.
 
@@ -37,7 +40,7 @@ solo para redes controladas sin credenciales. Use URL smtp:// para STARTTLS
 o smtps:// para TLS implícito. Un nombre sin esquema usa TLS/465 por defecto.
 
 --auth y --full comprueban también AUTH (235) sin enviar. --full incluye
-el detalle de conexión con --verbose. Solo --send --to dirección transmite
+el detalle de conexión automáticamente. Solo --send --to dirección transmite
 el mensaje de prueba. Debe existir remitente (--from). Sin usuario ni clave
 el modo de envío sirve para relés autorizados sin autenticación. La respuesta
 250 al final de DATA acredita aceptación. Verifique la recepción por separado.

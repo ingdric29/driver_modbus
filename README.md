@@ -1,5 +1,7 @@
 # AutoMonitor Driver — Adquisición industrial multiprotocolo
 
+[Manual de MailCheck 1.0.0](docs/mailcheck.md) ·
+[Informe de jornada — 17 de diciembre de 2026](docs/registro_2026-12-17.md) ·
 [Informe de jornada — 17 de noviembre de 2026](docs/registro_2026-11-17.md).
 
 **Versión: 1.4.0.** Ver [CHANGELOG.md](CHANGELOG.md).
@@ -349,7 +351,7 @@ se reinicia visualmente al detectar otro proceso/generación. «Tags válidos/s�
 «peticiones Modbus/s» y cumplimiento agregado del período son mejoras propuestas,
 no indicadores ya implementados con esos nombres.
 
-## Correo: configuración y problema resuelto
+## Correo de alarmas y antecedente de configuración
 
 Los campos SMTP son `smtp_servidor`, `smtp_usuario`, `smtp_pass` y `smtp_from`.
 Usar el servidor y modo TLS que corresponden a la cuenta y al proveedor. SMTPS
@@ -382,16 +384,41 @@ no debe confundirse cifrado con validación completa del servidor. Configurar CA
 y restaurar esa verificación es una mejora pendiente, no una solución al error
 535. No desactivar más verificaciones para resolver problemas de autenticación.
 
-Diagnóstico sin autenticar ni enviar mensajes, en la rama mejorada:
+## AutoMonitor MailCheck 1.0.0
+
+Utilidad de diagnóstico SMTP en C++11 y libcurl con versión independiente.
+Sustituye el antiguo script Python de correo y funciona con el driver activo.
+El menú permite revisar los parámetros, probar cambios en memoria y exportar
+resultados. El archivo `configdb.cfg` permanece intacto. MailCheck verifica la
+cadena y el nombre del certificado en las conexiones TLS.
+
+Desde la raíz del repositorio, con las dependencias instaladas:
 
 ```bash
-./bin/automonitor-mailcheck --config /ruta/configdb.cfg
-./bin/automonitor-mailcheck --config /ruta/configdb.cfg --ports 465,587
+make bin/automonitor-mailcheck &&
+./bin/automonitor-mailcheck --version &&
+./bin/automonitor-mailcheck --menu
 ```
 
-[MailCheck 1.0.0](docs/correo.md) también permite autenticar y enviar una prueba con opciones explícitas. No cambia
-la configuración. Un SMTP 250 con resultado cURL 0 indica aceptación por el
-servidor; comprobar recepción aparte, incluido spam cuando corresponda.
+Sin argumentos también abre el menú. **Actualice los scripts que antes lo
+invocaban sin argumentos** para que usen `--check`. Estos ejemplos comprueban
+conectividad sin autenticar ni enviar mensajes:
+
+```bash
+./bin/automonitor-mailcheck --check --config /ruta/configdb.cfg
+./bin/automonitor-mailcheck --check --server smtp.gmail.com \
+  --ports 465,587 --repeat 3 --interval 5 --export --format json
+```
+
+Verifique el servidor con `--show-config` antes de usar `--auth --ask-pass`
+o `--full`. Ambos autentican sin enviar. Solo `--send --to` con un destinatario
+o la opción 6 confirmada transmiten un correo real. Un 250 final tras DATA
+indica aceptación por el servidor. Compruebe la recepción aparte.
+
+Los informes Markdown y JSON quedan en `log/` junto a `bin/`.
+Consulte el [manual de instalación, menú, Gmail y códigos de salida](docs/mailcheck.md),
+la [guía del emisor de alarmas](docs/correo.md) y el
+[informe técnico de MailCheck](docs/etapas/26_mailcheck.md).
 
 ## Modbus TCP/RTU y equipos que no responden
 
