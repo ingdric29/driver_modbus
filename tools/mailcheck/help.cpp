@@ -204,26 +204,26 @@ const Topic topics[] = {
   La ayuda funciona sin configuración y no realiza conexiones.)"}};
 } // namespace
 
-bool showHelp(const string &key) {
+static bool renderHelp(const string &key, std::ostream &out) {
     const char *term = getenv("TERM");
     bool color = isatty(STDOUT_FILENO) && term && string(term) != "dumb" && !getenv("NO_COLOR");
     auto print = [&](const char *title, const char *body) {
         if (color)
-            cout << "\033[1;36m";
-        cout << "  AUTOMONITOR   /   MailCheck 1.0.0   /   " << title << "\n";
+            out << "\033[1;36m";
+        out << "  AUTOMONITOR   /   MailCheck 1.0.0   /   " << title << "\n";
         if (color)
-            cout << "\033[0m";
-        cout << "  ------------------------------------------------------------\n";
+            out << "\033[0m";
+        out << "  ------------------------------------------------------------\n";
         std::istringstream lines(body);
         string line;
         while (std::getline(lines, line)) {
             bool flag = line.find("  --") == 0, warning = line.find("  [!]") == 0;
             if (color && (flag || warning))
-                cout << (warning ? "\033[33m" : "\033[32m");
-            cout << line;
+                out << (warning ? "\033[33m" : "\033[32m");
+            out << line;
             if (color && (flag || warning))
-                cout << "\033[0m";
-            cout << "\n";
+                out << "\033[0m";
+            out << "\n";
         }
     };
     bool all = key == "all";
@@ -232,10 +232,57 @@ bool showHelp(const string &key) {
     for (auto &t : topics)
         if (all || key == t.key) {
             if (all)
-                cout << "\n";
+                out << "\n";
             print(t.title, t.text);
             if (!all)
                 return true;
         }
     return all || key.empty();
+}
+
+bool showHelp(const string &key) { return renderHelp(key, cout); }
+
+// Only the interactive submenu pauses. CLI output remains pipe-friendly.
+void helpMenu() {
+    while (std::cin) {
+        cout << "\n  MAILCHECK   /   AYUDA\n  -----------------------------------------------\n";
+        int n = 1;
+        for (auto &topic : topics)
+            cout << "    [" << n++ << "]  " << topic.title << "  (" << topic.key << ")\n";
+        cout << "    [9]  Manual completo  (all)\n    [0]  Volver al menú principal\n\n  Número o "
+                "tema: "
+             << std::flush;
+        string key;
+        if (!std::getline(std::cin, key) || key.empty() || key == "0")
+            return;
+        if (key == "9")
+            key = "all";
+        else if (key.size() == 1 && key[0] >= '1' &&
+                 key[0] < '1' + int(sizeof(topics) / sizeof(*topics)))
+            key = topics[key[0] - '1'].key;
+        std::ostringstream page;
+        if (!renderHelp(key, page)) {
+            cout << "  Tema desconocido. Elige un número del 0 al 9.\n";
+            continue;
+        }
+        std::istringstream lines(page.str());
+        string line, answer;
+        int count = 0;
+        while (std::getline(lines, line)) {
+            cout << line << "\n";
+            if (++count == 19 && lines.peek() != EOF) {
+                cout << "  Enter para continuar o 0 para volver a la ayuda: " << std::flush;
+                if (!std::getline(std::cin, answer))
+                    return;
+                if (answer == "0")
+                    break;
+                count = 0;
+            }
+        }
+        if (lines.eof()) {
+            cout << "  Enter para volver a la ayuda: " << std::flush;
+            if (!std::getline(std::cin, answer))
+                return;
+        }
+    }
 }

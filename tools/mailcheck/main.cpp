@@ -147,9 +147,8 @@ static void menuHeader(const Settings &s) {
     section("RESULTADOS");
     item(8, "Ver último resultado");
     item(9, "Exportar informe (MD / JSON)");
-    cout << "\n";
+    cout << "\n    " << accent << "[H]" << reset << "  Ayuda\n";
     item(0, "Salir");
-    cout << "\n";
 }
 static int menu(Settings s, Options o) {
     Report last;
@@ -158,8 +157,13 @@ static int menu(Settings s, Options o) {
         if (redraw)
             menuHeader(s);
         try {
-            string v =
-                prompt(redraw ? "  Elige una opción" : "\n  Opción [0-9] o Enter para ver el menú");
+            string v = prompt(redraw ? "  Elige una opción"
+                                     : "\n  Opción [0-9/H] o Enter para ver el menú");
+            if (v == "H" || v == "h") {
+                helpMenu();
+                redraw = true;
+                continue;
+            }
             redraw = v.empty();
             if (redraw)
                 continue;
@@ -195,7 +199,7 @@ static int menu(Settings s, Options o) {
                     continue;
             }
             if (v != "3" && v != "5" && v != "6" && v != "7") {
-                cerr << "Opción inválida. Elige del 0 al 9.\n";
+                cerr << "Opción inválida. Elige del 0 al 9 o H para ayuda.\n";
                 continue;
             }
             last = run(s, v == "3" ? "check" : v == "5" ? "auth" : v == "6" ? "send" : "full", o);

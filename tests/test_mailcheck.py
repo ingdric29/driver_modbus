@@ -99,7 +99,7 @@ class MailcheckTests(unittest.TestCase):
                            env=self.env, text=True, capture_output=True, timeout=8, check=True)
         self.assertEqual(s.commands.count(b'AUTH'), 1)
         self.assertFalse(s.messages)
-        summary, detail = r.stdout.split('Opción [0-9]', 1)
+        summary, detail = r.stdout.split('Opción [0-9/H]', 1)
         self.assertIn('Autenticación rechazada', summary)
         self.assertIn('codigo=7  curl=67  smtp=535', summary)
         for word in ['COMPROBACIONES', 'Posibles causas', phrase, 'SISTEMA']:
@@ -208,6 +208,43 @@ class MailcheckTests(unittest.TestCase):
         self.server(tls_delay=1.3)
         self.assertIn('Tiempo de espera agotado', self.call('--timeout', '1', code=11))
 
+    def test_help_without_configuration(self):
+        quick = self.call('--help')
+        full = self.call('--help', 'all')
+        self.assertLessEqual(len(quick.splitlines()), 24)
+        self.assertTrue(full.startswith(quick))
+        self.assertTrue(all(len(line) < 80 for line in full.splitlines()))
+        self.assertNotIn('\033', full)
+        for key in ('config','auth','send','network','export','examples','errors','security'):
+            self.assertIn(key, quick)
+            self.assertIn(self.call('--help', key), full)
+        codes = self.call('--help', 'errors')
+        for code in ('codigo=7', 'curl=67', 'smtp=535', '235', '250', '5.7.8'):
+            self.assertIn(code, codes)
+        self.call('--help', 'unknown', code=2)
+        self.call('--help', 'errors', 'extra', code=2)
+        self.assertFalse(self.cfg.exists())
+        self.assertFalse((self.root / 'log').exists())
+
+    def test_help_never_sends(self):
+        s = self.server()
+        self.call('--send', '--to', USER, '--help', 'send')
+        self.call('--auth', '--help', 'auth')
+        r = subprocess.run([self.binary], input='h\n1\n\nerrors\n0\n9\n0\n0\n0\n',
+                           env=self.env, capture_output=True, text=True, timeout=5, check=True)
+        for text in ('[H]', 'smtp_servidor', 'smtp=535', 'Guía rápida', 'Enter para continuar'):
+            self.assertIn(text, r.stdout)
+        self.assertFalse(s.commands)
+        self.assertNotIn(PASS, r.stdout+r.stderr)
+
+    def test_help_preserves_last_result(self):
+        s = self.server()
+        r = subprocess.run([self.binary], input='5\nH\nauth\n\n0\n8\n0\n',
+                           env=self.env, capture_output=True, text=True, timeout=5, check=True)
+        self.assertEqual(s.commands.count(b'AUTH'), 1)
+        self.assertEqual(r.stdout.count('smtp=235'), 2)
+        self.assertNotIn(PASS, r.stdout+r.stderr)
+
     def test_menu_layout(self):
         s = self.server()
         r = subprocess.run([self.binary], input='1\n\n0\n', env=self.env,
@@ -220,7 +257,7 @@ class MailcheckTests(unittest.TestCase):
         self.assertNotIn(USER, r.stdout)
         self.assertNotIn(PASS, r.stdout)
         self.assertEqual([line.strip()[:3] for line in first if line.strip().startswith('[')],
-                         [f'[{i}]' for i in [1,2,3,4,5,6,7,8,9,0]])
+                         [f'[{i}]' for i in [1,2,3,4,5,6,7,8,9,'H',0]])
         self.assertFalse(s.commands)
 
     def test_menu(self):

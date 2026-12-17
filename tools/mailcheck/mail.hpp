@@ -43,3 +43,4 @@ struct LocalError {
     const char *reason;
 };
 bool showHelp(const string &);
+void helpMenu();
