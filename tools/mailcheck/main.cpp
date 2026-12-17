@@ -113,11 +113,17 @@ static void edit(Settings &s) {
         password(t);
     s = t;
 }
-static const char *error(int code) {
-    return code == 12  ? "No se pudo exportar. Revise el nombre, permisos y archivos existentes."
-           : code == 3 ? "Revise servidor, TLS, usuario, clave, remitente y destinatario."
-           : code == 2 ? "Argumentos incorrectos. Consulte --help."
-                       : "Error interno.";
+static string error(int code, const char *reason = nullptr) {
+    const char *title = code == 12  ? "Error de exportación"
+                        : code == 3 ? "Configuración inválida"
+                        : code == 2 ? "Argumentos incorrectos"
+                                    : "Error interno";
+    const char *advice = code == 12  ? "Revise log/ y los permisos antes de repetir la operación."
+                         : code == 3 ? "Revise la configuración y los campos requeridos."
+                         : code == 2 ? "Consulte --help."
+                                     : "Compruebe la instalación de libcurl.";
+    return string("[ ERROR ] ") + title + " (" + to_string(code) + ")\n" +
+           (reason ? string(reason) + "\n" : "") + "Recomendación: " + advice;
 }
 static void menuHeader(const Settings &s) {
     const char *term = getenv("TERM");
@@ -200,6 +206,8 @@ static int menu(Settings s, Options o) {
                 continue;
             }
             last = run(s, v == "3" ? "check" : v == "5" ? "auth" : v == "6" ? "send" : "full", o);
+        } catch (LocalError e) {
+            cerr << error(e.code, e.reason) << endl;
         } catch (int e) {
             cerr << error(e) << "\n";
         }
@@ -272,6 +280,10 @@ static int cli(int argc, char **argv) {
     if (!has("manual") && (has("config") || !has("server"))) {
         try {
             load(s, path);
+        } catch (LocalError e) {
+            if (mode != "menu" || has("config"))
+                throw;
+            cerr << error(e.code, e.reason) << endl;
         } catch (int) {
             if (mode != "menu" || has("config"))
                 throw;
@@ -311,11 +323,16 @@ static int cli(int argc, char **argv) {
     return run(s, mode, o).status;
 }
 int main(int argc, char **argv) {
-    if (curl_global_init(CURL_GLOBAL_DEFAULT))
+    if (curl_global_init(CURL_GLOBAL_DEFAULT)) {
+        cerr << error(1, "No se pudo inicializar libcurl.") << endl;
         return 1;
+    }
     int status = 1;
     try {
         status = cli(argc, argv);
+    } catch (LocalError e) {
+        status = e.code;
+        cerr << error(e.code, e.reason) << endl;
     } catch (int e) {
         status = e;
         cerr << error(e) << "\n";

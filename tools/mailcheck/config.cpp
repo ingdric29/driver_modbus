@@ -59,12 +59,17 @@ void endpoint(Settings &s, string v) {
     s = next;
 }
 void load(Settings &s, const string &path) {
+    if (access(path.c_str(), R_OK))
+        throw LocalError{3, errno == ENOENT ? "Archivo de configuración no encontrado."
+                                            : "No se puede leer el archivo de configuración."};
     INIReader ini(path);
     auto sections = ini.GetSections();
     if (ini.ParseError() || sections.empty())
-        throw 3;
+        throw LocalError{3, "Archivo INI inválido o sin secciones."};
     auto field = [&](string key) { return ini.Get(*sections.rbegin(), key, ""); };
     auto url = field("smtp_servidor");
+    if (url.empty())
+        throw LocalError{3, "Falta smtp_servidor."};
     if (url.find("smtp://") != 0 && url.find("smtps://") != 0)
         throw 3;
     try {
@@ -83,7 +88,7 @@ void identity(Settings &s, const string &user) {
 }
 void password(Settings &s) {
     if (!isatty(STDIN_FILENO))
-        throw 3;
+        throw LocalError{3, "La contraseña requiere una terminal interactiva."};
     termios saved;
     if (tcgetattr(0, &saved))
         throw 3;
@@ -104,7 +109,7 @@ void password(Settings &s) {
     sigprocmask(SIG_SETMASK, &old, nullptr);
     std::cerr << "\n";
     if (!ok || s.pass.empty())
-        throw 3;
+        throw LocalError{3, "No se obtuvo la contraseña."};
 }
 static bool mailbox(const string &v) {
     auto at = v.find('@');
@@ -119,10 +124,16 @@ void validate(const Settings &s, const string &mode) {
         throw 3;
     if (mode == "check")
         return;
-    if (mode == "send" && (!mailbox(s.from) || !mailbox(s.to)))
-        throw 3;
+    if (mode == "send" && !mailbox(s.from))
+        throw LocalError{3, "Remitente ausente o inválido."};
+    if (mode == "send" && !mailbox(s.to))
+        throw LocalError{3, "Destinatario ausente o inválido."};
     if (mode == "send" && s.user.empty() && s.pass.empty())
         return;
+    if (s.user.empty())
+        throw LocalError{3, "Falta el usuario SMTP."};
+    if (s.security == "none")
+        throw LocalError{3, "Autenticación bloqueada sin cifrado."};
     if (s.user.empty() || s.security == "none" || s.user.find_first_of("\r\n") != string::npos)
         throw 3;
 }

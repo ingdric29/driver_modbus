@@ -11,6 +11,7 @@ struct Settings {
 struct Result {
     int port = 0, code = 0, transport = 0;
     long smtp = 0;
+    long networkError = 0;
     double dns = 0, tcp = 0, tls = 0, total = 0;
     string phase = "CONEXION", capabilities, security;
     bool authenticated = false;
@@ -31,3 +32,11 @@ struct Report {
 };
 void display(const Report &, bool);
 void save(const Report &, string, string);
+struct Diagnosis {
+    string title, description, causes, advice;
+};
+Diagnosis diagnose(const Result &);
+struct LocalError {
+    int code;
+    const char *reason;
+};

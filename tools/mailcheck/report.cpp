@@ -127,26 +127,120 @@ void save(const Report &r, string name, string fmt) {
     if (fmt.empty())
         fmt = name.size() >= 5 && name.substr(name.size() - 5) == ".json" ? "json" : "md";
     if (fmt != "json" && fmt != "md")
-        throw 12;
+        throw LocalError{12, "Formato no admitido."};
     string ext = "." + fmt;
     if (name.empty())
         name = "mailcheck_" + stamp(Stamp::Filename) + "_" + to_string(getpid()) + ext;
     if (name.size() <= ext.size() || name.front() == '.' || name.find('/') != string::npos ||
         clean(name) != name || name.substr(name.size() - ext.size()) != ext)
-        throw 12;
+        throw LocalError{12, "Nombre de informe inválido."};
     auto data = render(r, fmt == "json", true);
     string dir = root() + "/log";
     if (mkdir(dir.c_str(), 0700) && errno != EEXIST)
-        throw 12;
+        throw LocalError{12, "No se pudo crear log/."};
     int fd = open(dir.c_str(), O_RDONLY | O_NOFOLLOW | O_DIRECTORY);
     if (fd < 0)
-        throw 12;
+        throw LocalError{12, "No se pudo abrir log/ de forma segura."};
     int file = openat(fd, name.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+    int reason = errno;
     close(fd);
     if (file < 0)
-        throw 12;
+        throw LocalError{12, reason == EEXIST   ? "El archivo de diagnóstico ya existe."
+                             : reason == ENOSPC ? "Espacio insuficiente."
+                                                : "No se pudo crear el informe."};
     auto n = write(file, data.data(), data.size());
     if (close(file) || n != ssize_t(data.size()))
-        throw 12;
+        throw LocalError{12, "Falló la escritura del informe."};
     cout << "Informe " << dir << "/" << name << "\n";
+}
+
+Diagnosis diagnose(const Result &r) {
+    switch (r.code) {
+    case 0:
+        if (r.phase == "DATA")
+            return {"Mensaje aceptado", "El servidor aceptó los datos del mensaje.", "",
+                    "Compruebe la recepción en el buzón."};
+        if (r.authenticated)
+            return {"Autenticación aceptada", "El servidor confirmó el inicio de sesión.", "", ""};
+        return {"Conexión SMTP establecida", "El servidor respondió al saludo SMTP.", "", ""};
+    case 4:
+        return {"Error de resolución DNS", "No se pudo resolver el nombre del servidor.",
+                "Nombre incorrecto o servicio DNS inaccesible.",
+                "Compruebe el nombre y la resolución DNS del equipo."};
+    case 5:
+        if (r.networkError == ECONNREFUSED)
+            return {"Conexión rechazada", "El intento de conexión TCP fue rechazado.",
+                    "Puerto cerrado o filtro de red.", "Verifique el puerto y el servicio SMTP."};
+        if (r.networkError == ENETUNREACH || r.networkError == EHOSTUNREACH)
+            return {"Destino inaccesible", "El sistema no pudo alcanzar el destino.",
+                    "Falta de ruta o interfaz desconectada.",
+                    "Revise la red y la puerta de enlace."};
+        if (r.smtp == 421)
+            return {"Servicio SMTP no disponible", "El servidor interrumpió la sesión.",
+                    "Mantenimiento o saturación.", "Espere antes de repetir la prueba."};
+        if (r.transport == CURLE_WEIRD_SERVER_REPLY)
+            return {"Respuesta SMTP inválida", "La respuesta no se pudo interpretar.",
+                    "Protocolo o puerto incorrectos.", "Compruebe el servicio y el modo TLS."};
+        return {"Fallo de conexión SMTP", "No se completó la comunicación con el servidor.",
+                "Servicio inaccesible o sesión interrumpida.",
+                "Revise puerto, red y disponibilidad del servicio."};
+    case 6:
+        if (r.transport == CURLE_PEER_FAILED_VERIFICATION)
+            return {"Certificado no verificado", "La comprobación del certificado falló.",
+                    "Fecha, nombre o cadena de confianza incorrectos.",
+                    "Revise el reloj, el nombre del servidor y las CA."};
+        if (r.transport == CURLE_SSL_CACERT_BADFILE)
+            return {"Archivo de CA inválido",
+                    "No se pudo cargar el archivo de autoridades de confianza.",
+                    "Ruta incorrecta, permisos o formato inválido.",
+                    "Revise SSL_CERT_FILE y el formato PEM."};
+        if (r.transport == CURLE_USE_SSL_FAILED)
+            return {"STARTTLS no disponible", "No se pudo activar el cifrado obligatorio.",
+                    "Extensión ausente o rechazada.", "Confirme que el puerto admite STARTTLS."};
+        return {"Negociación TLS fallida", "No se estableció una sesión cifrada.",
+                "Puerto o protocolo incompatibles.", "Compruebe el modo TLS y el puerto."};
+    case 7:
+        if (r.smtp == 535)
+            return {"Autenticación rechazada",
+                    "El servidor SMTP rechazó las credenciales presentadas.",
+                    "Usuario incorrecto, clave inválida o revocada, o restricciones de acceso.",
+                    "Verifique el usuario, la contraseña y los permisos SMTP."};
+        if (r.smtp == 454)
+            return {"Autenticación temporalmente no disponible",
+                    "El servidor informó de un fallo temporal.",
+                    "Servicio de autenticación ocupado o restringido.",
+                    "Espere antes de reintentar."};
+        if (r.smtp == 534 || r.smtp == 538 || r.smtp == 530)
+            return {"Autenticación no permitida", "El servidor exige otras condiciones de acceso.",
+                    "Política de seguridad o mecanismo no admitido.",
+                    "Consulte los requisitos de acceso y cifrado del servidor."};
+        if (r.smtp == 504)
+            return {"Método de autenticación no admitido",
+                    "El servidor rechazó el mecanismo solicitado.", "Métodos incompatibles.",
+                    "Revise los mecanismos AUTH permitidos."};
+        return {"Autenticación sin confirmar", "No se obtuvo la confirmación SMTP 235.",
+                "AUTH no disponible o métodos incompatibles.",
+                "Revise las capacidades y la política SMTP."};
+    case 8:
+        return {"Fallo del remitente", "No se confirmó la dirección de origen.",
+                "Dirección inválida o alias no autorizado.", "Revise el remitente y sus permisos."};
+    case 9:
+        return {"Fallo del destinatario", "No se confirmó la dirección de destino.",
+                "Buzón no disponible o retransmisión restringida.",
+                "Revise el destinatario y los permisos de envío."};
+    case 10:
+        if (r.smtp >= 400)
+            return {"Mensaje rechazado", "El servidor rechazó la operación DATA.",
+                    "Restricciones de contenido, tamaño o cuota.",
+                    "Revise la respuesta y los límites del servidor."};
+        return {"Envío sin confirmar", "No se confirmó la aceptación del mensaje.",
+                "Interrupción de la transferencia.", "Compruebe la recepción antes de reenviar."};
+    case 11:
+        return {"Tiempo de espera agotado", "La operación superó el límite configurado.",
+                "Latencia de red o servidor sin respuesta.",
+                "Repita solo la prueba de conexión y revise el tiempo límite."};
+    default:
+        return {"Error interno", "No se completó la operación.", "Fallo de inicialización.",
+                "Compruebe las versiones instaladas."};
+    }
 }

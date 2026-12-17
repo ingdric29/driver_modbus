@@ -109,6 +109,7 @@ Result probe(const Settings &s, const string &mode) {
 #undef SET
     auto rc = curl_easy_perform(c);
     r.transport = rc;
+    curl_easy_getinfo(c, CURLINFO_OS_ERRNO, &r.networkError);
     curl_easy_getinfo(c, CURLINFO_NAMELOOKUP_TIME, &r.dns);
     curl_easy_getinfo(c, CURLINFO_CONNECT_TIME, &r.tcp);
     curl_easy_getinfo(c, CURLINFO_APPCONNECT_TIME, &r.tls);
