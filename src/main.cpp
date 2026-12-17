@@ -1,3 +1,4 @@
+#include "include/smtp_queue.h"
 /*
  * Archivo: main.cpp
  * Descripción: Punto de entrada y definiciones globales heredadas.
@@ -218,6 +219,7 @@ int main(int argc, char *argv[]) {
                                              "tcp://" + stdblocal.direccion + ":" +
                                                  std::to_string(stdblocal.puerto),
                                              stdblocal.nombre);
+        SmtpWorker smtp_worker;
         monitor::Server monitor_server(obtenerDirectorio(".runtime"));
         return muestrear() < 0 ? EXIT_FAILURE : EXIT_SUCCESS;
     } catch (const std::exception &error) {

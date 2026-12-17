@@ -6,6 +6,7 @@
  * Retornos: loadconfigdb: 1 si la configuración es válida; -1 si no puede cargarse o validarse.
  */
 
+#include <sstream>
 #include "include/driver_services.h"
 #include "include/conversiones.h"
 #include "include/repository_support.h"
@@ -110,6 +111,24 @@ int loadconfigdb() {
         };
         mail.connect_seconds = seconds("smtp_connect_timeout", 10, 120);
         mail.timeout_seconds = seconds("smtp_timeout", 30, 300);
+
+        mail.ttl = seconds("smtp_ttl", 900, 86400);
+        std::istringstream times(reader.Get(*sectionsIt, "smtp_attempts", "0,30,120,300,600"));
+        mail.schedule.clear();
+        long offset;
+        for (;;) {
+            if (!(times >> offset) || (mail.schedule.empty() ? offset != 0 : offset <= mail.schedule.back()) ||
+                offset >= mail.ttl || mail.schedule.size() >= 20) {
+                imprimir_mensaje("SMTP: calendario inválido, se usará el predeterminado", rojo);
+                mail.schedule = {0, 30, 120, 300, 600};
+                mail.ttl = 900;
+                break;
+            }
+            mail.schedule.push_back(offset);
+            times >> std::ws;
+            if (times.eof()) break;
+            if (times.get() != ',') times.setstate(std::ios::failbit);
+        }
 
         GLOBAL_direccionip_dns = reader.Get(*sectionsIt, "direccionip_dns", "1.0.0.1");
 

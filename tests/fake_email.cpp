@@ -9,7 +9,10 @@ std::vector<stdestino> deliveries;
 int result = 0;
 }
 // Tests replace the transport at link time. No SMTP connection is made.
-int enviar_email(storigen, stdestino destination) {
+#include "smtp_queue.h"
+SmtpWorker::SmtpWorker() = default;
+SmtpWorker::~SmtpWorker() = default;
+int submit_email(storigen, stdestino destination) {
     test_email::deliveries.push_back(destination);
     return test_email::result;
 }

@@ -9,6 +9,7 @@
 
 #define ESTRUCTURAS
 
+#include <vector>
 #include <atomic>
 #include <memory>
 #include "cls_equipos.h"
@@ -48,6 +49,8 @@ struct storigen {
     std::string ca_file;
     long connect_seconds = 10;
     long timeout_seconds = 30;
+    long ttl = 900;
+    std::vector<long> schedule{0, 30, 120, 300, 600};
 };
 
 struct stdestino {

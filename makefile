@@ -39,7 +39,7 @@ SRCS = src/main.cpp src/driver_runtime.cpp src/command_worker.cpp src/maintenanc
        src/network_utils.cpp \
        src/cls_cmd.cpp src/cls_defalarmas.cpp \
        src/alarm_actions.cpp \
-       src/alarm_history.cpp src/enviarmail.cpp src/cls_email.cpp \
+       src/alarm_history.cpp src/smtp_queue.cpp src/enviarmail.cpp src/cls_email.cpp \
        src/cls_defeventos.cpp src/cls_sms.cpp src/cls_logger.cpp src/rs232.c src/monitor_server.cpp \
        $(SNAP7_WRAPPER) src/s7_transport.cpp src/local_config.cpp src/local_acquisition.cpp src/s7_sql.cpp
 OBJECTS = $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(basename $(SRCS))))

@@ -18,7 +18,7 @@ using namespace std;
 cls_email::cls_email() : id(0) {}
 
 extern struct storigen GLOBAL_email_origen;
-int enviar_email(struct storigen origen, struct stdestino destino);
+#include "include/smtp_queue.h"
 
 /**
  * Prepara el destino y utiliza el origen SMTP global.
@@ -45,6 +45,6 @@ int cls_email::enviar() {
     LOCAL_destino.cuerpo6 = mensaje6;
     LOCAL_destino.cuerpo7 = mensaje7;
 
-    res = enviar_email(GLOBAL_email_origen, LOCAL_destino);
+    res = submit_email(GLOBAL_email_origen, LOCAL_destino);
     return res;
 }
