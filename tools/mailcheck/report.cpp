@@ -45,6 +45,94 @@ static const char *tip(int n) {
                                  "Resultados mixtos"};
     return tips[n];
 }
+static string checks(const Result &r) {
+    ostringstream out;
+    auto step = [&](const char *name, bool done, bool failed) {
+        out << (done ? "[ OK ] " : failed ? "[ ERROR ] " : "[ OMITIDO ] ") << name << "\n";
+    };
+    bool connected = r.tcp > 0 || r.greeting;
+    bool secure = r.security != "none" &&
+                  (r.tls > 0 || (r.security == "tls" && r.greeting) || r.authenticated);
+    step("Resolución DNS", r.dns > 0 || connected, r.code == 4);
+    step("Conexión TCP", connected, r.transport == CURLE_COULDNT_CONNECT);
+    step("Negociación TLS", secure, r.code == 6);
+    step("Validación del certificado", secure, r.transport == CURLE_PEER_FAILED_VERIFICATION);
+    step("Saludo SMTP", r.greeting, r.phase == "CONEXION" && r.code == 5 && connected);
+    step("Autenticación", r.authenticated, r.code == 7 || r.phase == "AUTH");
+    step("Remitente", r.mailAccepted, r.code == 8);
+    step("Destinatario", r.recipientAccepted, r.code == 9);
+    step("Aceptación del mensaje", r.phase == "DATA" && !r.code, r.code == 10);
+    return out.str();
+}
+static string textReport(const Report &report, bool verbose, bool markdown) {
+    ostringstream out;
+    out << fixed << setprecision(2);
+    if (markdown)
+        out << "# AutoMonitor MailCheck 1.0.0\n\n";
+    int ok = 0;
+    double sum = 0, lo = 0, hi = 0;
+    for (const auto &r : report.rows) {
+        auto d = diagnose(r);
+        double ms = r.total * 1000;
+        if (!r.code) {
+            if (!ok || ms < lo)
+                lo = ms;
+            hi = max(hi, ms);
+            sum += ms;
+            ++ok;
+        }
+        out << (markdown ? "## " : "\n") << (r.code ? "[ ERROR ] " : "[ OK ] ") << d.title << "\n"
+            << d.description << "\n\n"
+            << report.host << "  |  " << r.port << "  |  "
+            << (r.security == "tls"    ? "TLS implícito"
+                : r.security == "none" ? "Sin cifrado"
+                                       : "STARTTLS")
+            << "  |  " << ms << " ms\n";
+        if (!r.code && r.security != "none")
+            out << "TLS con certificado verificado\n";
+        if (r.transport == CURLE_PEER_FAILED_VERIFICATION)
+            out << "TLS: certificado no válido\n";
+        if (verbose) {
+            out << "\nCOMPROBACIONES\n" << checks(r);
+            if (!d.causes.empty())
+                out << "\nPosibles causas: " << d.causes << "\n";
+        }
+        if (!d.advice.empty())
+            out << "Recomendación: " << d.advice << "\n";
+        out << "\nEtapa " << r.phase << "  |  codigo=" << r.code << "  curl=" << r.transport
+            << "  smtp=" << r.smtp << "\n";
+        if (verbose) {
+            if (!r.extended.empty())
+                out << "Código extendido: " << r.extended << "\n";
+            if (r.smtp)
+                out << "Respuesta SMTP: "
+                    << (r.reply.empty() ? "Texto omitido por seguridad" : r.reply) << "\n";
+            out << "Tiempos acumulados (ms)  DNS " << r.dns * 1000 << "  TCP " << r.tcp * 1000
+                << "  TLS " << r.tls * 1000 << "\n";
+            if (!r.capabilities.empty())
+                out << "Capacidades EHLO: " << r.capabilities << "\n";
+        }
+    }
+    if (report.rows.size() > 1) {
+        out << "\nÉxitos " << ok << "/" << report.rows.size() << " ("
+            << 100. * ok / report.rows.size() << "%)";
+        if (ok > 1)
+            out << "  ms min/media/max " << lo << "/" << sum / ok << "/" << hi;
+        out << "\nResultado " << report.status
+            << (report.status == 13 ? " · Resultados mixtos" : "") << "\n";
+    }
+    if (verbose) {
+        utsname u = {};
+        uname(&u);
+        auto info = curl_version_info(CURLVERSION_NOW);
+        out << "\nSISTEMA\nMailCheck 1.0.0  |  " << stamp(Stamp::Report, report.started) << "  |  "
+            << report.mode << "\n"
+            << clean(u.nodename) << "  |  " << clean(u.sysname) << "  |  " << clean(u.machine)
+            << "\nlibcurl " << clean(info->version) << "  |  "
+            << clean(info->ssl_version ? info->ssl_version : "sin TLS") << "\n";
+    }
+    return out.str();
+}
 static string render(const Report &report, bool json, bool verbose) {
     utsname u = {};
     uname(&u);
@@ -122,7 +210,7 @@ static string render(const Report &report, bool json, bool verbose) {
             << report.status << " " << tip(report.status) << "\n";
     return out.str();
 }
-void display(const Report &r, bool verbose) { cout << render(r, false, verbose) << flush; }
+void display(const Report &r, bool verbose) { cout << textReport(r, verbose, false) << flush; }
 void save(const Report &r, string name, string fmt) {
     if (fmt.empty())
         fmt = name.size() >= 5 && name.substr(name.size() - 5) == ".json" ? "json" : "md";

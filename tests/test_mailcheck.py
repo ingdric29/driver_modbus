@@ -65,7 +65,7 @@ class MailcheckTests(unittest.TestCase):
     def test_certificate(self):
         s = self.server()
         del self.env['SSL_CERT_FILE']
-        self.assertIn('certificado no valido', self.call('--auth', code=6))
+        self.assertIn('certificado no válido', self.call('--auth', code=6))
         self.assertFalse(s.commands)
 
     def test_auth_and_send(self):
