@@ -16,7 +16,7 @@ std::string obtenerDirectorio(std::string nombreCarpeta);
 class Logger {
   public:
     // Constructor con límite de tamaño predeterminado (1 MB)
-    Logger(size_t limiteBytes = 1024 * 1024);
+    Logger(size_t limiteBytes = 1024 * 1024, const std::string &file = "devlog.log");
     void registrarError(const std::string &mensajeError, bool mostrarConsola = true);
 
   private:

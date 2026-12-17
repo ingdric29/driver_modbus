@@ -54,8 +54,8 @@ std::string obtenerDirectorio(std::string nombreCarpeta) {
  * Parámetros: size_t limiteBytes
  * Retorno: Sin valor de retorno (constructor).
  */
-Logger::Logger(size_t limiteBytes)
-    : limiteBytes(limiteBytes), nombreArchivo("devlog.log"),
+Logger::Logger(size_t limiteBytes, const std::string &file)
+    : limiteBytes(limiteBytes), nombreArchivo(file),
       directorioLog(obtenerDirectorio("log")) {
 
     crearDirectorioLog();
@@ -170,7 +170,7 @@ void Logger::limpiarArchivosAntiguos() {
  * Retorno: Nombre de archivo para el índice indicado.
  */
 std::string Logger::obtenerNombreArchivoConIndice(int indice) {
-    return "devlog_" + std::to_string(indice) + ".log";
+    return nombreArchivo.substr(0, nombreArchivo.rfind('.')) + "_" + std::to_string(indice) + ".log";
 }
 
 /**

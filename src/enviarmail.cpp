@@ -31,7 +31,8 @@
 
 using namespace std;
 
-Logger email_log;
+#include "include/smtp_transport.h"
+Logger email_log(1024 * 1024, "smtp.log");
 
 std::string dir_plantilla_html = obtenerDirectorio("html") + "/" + "plantilla_emails.html";
 std::string dir_imagen = obtenerDirectorio("html") + "/" + "logo_automonitor.png";
@@ -163,8 +164,8 @@ std::string smtp_context(const stdestino &destination) {
  * Retorno: Ninguno (void).
  * Efectos: No utiliza traza verbosa de autenticación.
  */
-void log_email_result(CURL *curl, CURLcode result, const storigen &origen,
-                      const stdestino &destino) {
+bool log_email_result(CURL *curl, CURLcode result, const storigen &origen,
+                      const stdestino &destino, bool uploading) {
     const std::string context = smtp_context(destino);
     long smtp_code = 0;
     double dns = 0, tcp = 0, tls = 0, total = 0;
@@ -178,6 +179,15 @@ void log_email_result(CURL *curl, CURLcode result, const storigen &origen,
                               : tcp == 0                           ? "CONEXION"
                               : tls == 0                           ? "TLS"
                                                                    : "SMTP";
+    const bool retry = smtp_retryable(result, smtp_code, uploading);
+    const char *reason = smtp_code == 535 ? "credenciales rechazadas" :
+        smtp_code >= 500 ? "rechazo SMTP permanente" :
+        smtp_code >= 400 ? "rechazo SMTP temporal" :
+        uploading ? "entrega incierta tras DATA" :
+        result == CURLE_PEER_FAILED_VERIFICATION ? "certificado inválido" :
+        result == CURLE_OPERATION_TIMEDOUT ? "tiempo agotado" :
+        result == CURLE_COULDNT_RESOLVE_HOST ? "fallo DNS" :
+        result == CURLE_COULDNT_CONNECT ? "conexión fallida" : "fallo de transporte";
     std::ostringstream log;
     log.imbue(std::locale::classic());
     log << (result == CURLE_OK ? "INFO: SMTP: " : "ERROR: SMTP: ") << context
@@ -189,8 +199,9 @@ void log_email_result(CURL *curl, CURLcode result, const storigen &origen,
     if (result == CURLE_OK)
         log << " aceptado por el servidor";
     else
-        log << " etapa=" << stage << " detalle=" << safe_detail(curl_easy_strerror(result), origen);
+        log << " etapa=" << stage << " causa=" << reason << " reintentable=" << retry << " detalle=" << safe_detail(curl_easy_strerror(result), origen);
     email_log.registrarError(log.str());
+    return retry;
 }
 } // namespace
 
@@ -210,6 +221,12 @@ static bool mailbox(const string &v) {
 }
 
 int enviar_email(storigen origen, stdestino destino) {
+    bool retry;
+    return smtp_attempt(origen, destino, retry);
+}
+
+int smtp_attempt(storigen origen, stdestino destino, bool &retry) {
+    retry = false;
     if (!mailbox(origen.from))
         origen.from = origen.username;
     if ((origen.smtp.find("smtps://") != 0 && origen.smtp.find("smtp://") != 0) ||
@@ -297,7 +314,7 @@ int enviar_email(storigen origen, stdestino destino) {
 
         res = curl_easy_perform(curl);
 
-        log_email_result(curl, res, origen, destino);
+        retry = log_email_result(curl, res, origen, destino, upload_ctx.lines_read || upload_ctx.line_offset);
 
         curl_slist_free_all(recipients);
         curl_easy_cleanup(curl);
