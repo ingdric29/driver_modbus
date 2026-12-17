@@ -155,6 +155,21 @@ void save(const Report &r, string name, string fmt) {
 }
 
 Diagnosis diagnose(const Result &r) {
+    if (r.code == 7 && r.extended == "5.7.9")
+        return {"Mecanismo de autenticación insuficiente",
+                "El servidor exige un mecanismo más seguro.", "Política de acceso incompatible.",
+                "Revise los métodos de autenticación admitidos."};
+    if (r.code == 9 && r.extended == "5.1.1")
+        return {"Buzón de destino inexistente", "El servidor no reconoce el buzón.",
+                "Dirección incorrecta o buzón eliminado.",
+                "Confirme la dirección con el destinatario."};
+    if ((r.code == 9 || r.code == 10) && (r.extended == "5.2.2" || r.extended == "4.2.2"))
+        return {"Buzón lleno", "El servidor informó de falta de espacio.",
+                "Cuota del buzón agotada.", "Solicite espacio en el buzón antes de reintentar."};
+    if (r.code && r.smtp >= 500 && r.extended == "5.7.1")
+        return {"Operación no autorizada", "El servidor denegó la operación SMTP.",
+                "Restricciones de acceso o retransmisión.",
+                "Revise los permisos de la cuenta para esta operación."};
     switch (r.code) {
     case 0:
         if (r.phase == "DATA")

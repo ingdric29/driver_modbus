@@ -3,6 +3,55 @@
 #include <memory>
 #include <stdexcept>
 
+// Keep only a bounded enhanced status and exact, public SMTP phrases.
+// In particular, never record AUTH challenges, queue IDs or arbitrary server text.
+static void reply(Result &r, const char *data, size_t n) {
+    if (data[1] < '0' || data[1] > '9' || data[2] < '0' || data[2] > '9' ||
+        (data[3] != ' ' && data[3] != '-'))
+        return;
+    r.smtp = 100 * (data[0] - '0') + 10 * (data[1] - '0') + data[2] - '0';
+    r.reply.clear();
+    r.extended.clear();
+    if (r.smtp == 220 && r.phase == "CONEXION")
+        r.greeting = true;
+    if (r.smtp == 250 && r.phase == "MAIL")
+        r.mailAccepted = true;
+    if ((r.smtp == 250 || r.smtp == 251) && r.phase == "RCPT")
+        r.recipientAccepted = true;
+    if (data[0] == '3' || data[3] != ' ' || n > 512)
+        return;
+    while (n > 4 && (data[n - 1] == '\r' || data[n - 1] == '\n'))
+        --n;
+    size_t i = 4;
+    if (i + 2 < n && data[i] == data[0] && data[i + 1] == '.') {
+        i += 2;
+        for (int part = 0; part < 2; ++part) {
+            size_t begin = i;
+            while (i < n && data[i] >= '0' && data[i] <= '9')
+                ++i;
+            if (i == begin || i - begin > 3)
+                return;
+            if (!part && (i == n || data[i++] != '.'))
+                return;
+        }
+        if (i < n && data[i] != ' ')
+            return;
+        r.extended.assign(data + 4, i - 4);
+        if (i < n)
+            ++i;
+    }
+    for (auto phrase : {"Username and Password not accepted.", "Username and Password not accepted",
+                        "Authentication failed", "Authentication successful",
+                        "Authentication credentials invalid", "Invalid credentials",
+                        "Mailbox unavailable", "User unknown", "Mailbox full",
+                        "Relay access denied", "Message rejected", "Service unavailable", "OK"}) {
+        if (n - i == strlen(phrase) && !memcmp(data + i, phrase, n - i)) {
+            r.reply.assign(data, n);
+            break;
+        }
+    }
+}
+
 // Only retain known verbs, response codes and public extension names.
 static int trace(CURL *, curl_infotype type, char *data, size_t size, void *p) {
     auto &r = *static_cast<Result *>(p);
@@ -23,7 +72,7 @@ static int trace(CURL *, curl_infotype type, char *data, size_t size, void *p) {
             r.phase = "DATA";
     }
     if (type == CURLINFO_HEADER_IN && size >= 4 && data[0] >= '2' && data[0] <= '5') {
-        r.smtp = 100 * (data[0] - '0') + 10 * (data[1] - '0') + data[2] - '0';
+        reply(r, data, size);
         if (r.phase == "AUTH" && begins("235 "))
             r.authenticated = true;
         if (r.phase == "EHLO" && r.smtp == 250) {
@@ -114,6 +163,8 @@ Result probe(const Settings &s, const string &mode) {
     curl_easy_getinfo(c, CURLINFO_CONNECT_TIME, &r.tcp);
     curl_easy_getinfo(c, CURLINFO_APPCONNECT_TIME, &r.tls);
     curl_easy_getinfo(c, CURLINFO_TOTAL_TIME, &r.total);
+    // QUIT during cleanup must not replace the actual result with 221.
+    curl_easy_setopt(c, CURLOPT_VERBOSE, 0L);
     handle.reset();
     if (rc == CURLE_OPERATION_TIMEDOUT)
         r.code = 11;

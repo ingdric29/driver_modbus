@@ -14,6 +14,8 @@ struct Result {
     long networkError = 0;
     double dns = 0, tcp = 0, tls = 0, total = 0;
     string phase = "CONEXION", capabilities, security;
+    string extended, reply;
+    bool greeting = false, mailAccepted = false, recipientAccepted = false;
     bool authenticated = false;
 };
 Result probe(const Settings &, const string &);
