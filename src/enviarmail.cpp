@@ -200,7 +200,24 @@ void log_email_result(CURL *curl, CURLcode result, const storigen &origen,
  * Retorno: Código CURL entero; CURLE_FAILED_INIT si no se inicializa el transporte.
  * Efectos: Usa plantilla y configuración SMTP; la operación puede bloquear durante I/O.
  */
+static bool mailbox(const string &v) {
+    auto at = v.find('@');
+    return at != string::npos && at > 0 && at + 1 < v.size() && at == v.rfind('@') &&
+           v.size() <= 254 &&
+           v.find_first_not_of(
+               "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.+_@-") ==
+               string::npos;
+}
+
 int enviar_email(storigen origen, stdestino destino) {
+    if (!mailbox(origen.from))
+        origen.from = origen.username;
+    if (!mailbox(origen.from) || !mailbox(destino.to) ||
+        (!destino.cc.empty() && !mailbox(destino.cc)) ||
+        destino.asunto.find_first_of("\r\n\0", 0, 3) != string::npos) {
+        email_log.registrarError("ERROR: SMTP: " + smtp_context(destino) + " dirección o asunto inválido");
+        return -1;
+    }
     string html_template = cargarPlantillaHTML(dir_plantilla_html);
 
     if (html_template.empty()) {
@@ -227,8 +244,8 @@ int enviar_email(storigen origen, stdestino destino) {
     vector<string> payload_text = {
         "Date: " + fecha_para_emails_local() + "\r\n",
         "To: " + destino.to + "\r\n",
-        "From: " + origen.from + " (Alarma " + GLOBAL_nombre_concentrador + ")\r\n",
-        "Cc: " + destino.cc + " (Usuario)\r\n",
+        "From: Automonitor <" + origen.from + ">\r\n",
+        destino.cc.empty() ? "" : "Cc: " + destino.cc + "\r\n",
         message_id_str,
         "Reply-To: " + origen.from + "\r\n",
         "Subject: " + destino.asunto + "\r\n",
