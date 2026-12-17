@@ -61,7 +61,7 @@ def modbus_peer(listener):
                         break
                     function, address, count = struct.unpack('>BHH', request)
                     assert function == 3 and 0 < count <= 20 and address >= 0
-                    payload = bytes((function, count * 2)) + struct.pack('>H', 280) * count
+                    payload = bytes((function, count * 2)) + struct.pack('>H', 220 if len(smtp.messages) >= 6 else 280) * count
                     connection.sendall(struct.pack('>HHHB', transaction, protocol, len(payload) + 1, unit) + payload)
             except (ConnectionError, OSError):
                 pass
@@ -75,7 +75,7 @@ with tempfile.TemporaryDirectory(prefix='driver-full-email-') as temporary, sock
     port = listener.getsockname()[1]
     cert, key = certificate(base)
     username, password = 'full-process@example.invalid', 'test-only-Fixture-AUTH-%!'
-    smtp = Server(cert, key, expected_auth=(username, password))
+    smtp = Server(cert, key, reject_data='once', expected_auth=(username, password))
     resources.callback(smtp.close)
     setup = (ROOT / 'tests' / 'fixtures' / 'startup_alarm.sql').read_text().replace('driver_startup_fixture', 'driver_email_fixture')
     setup += 'INSERT INTO qrytablacom (id,registro,tag,puerto) VALUES ' + ','.join(
@@ -83,7 +83,7 @@ with tempfile.TemporaryDirectory(prefix='driver-full-email-') as temporary, sock
     setup += "INSERT INTO tbdirectorio VALUES(30,'sender@example.invalid','alarm30@example.invalid','','test','');\n"
     setup += 'DELETE FROM tbdefalarmas;\n'
     for i in range(3):
-        setup += "INSERT INTO tbdefalarmas VALUES({},'$(meter.r{})>250','$(meter.r{})<240','alarm{}','EMAIL[7];EMAIL[30];','EMAIL[7];EMAIL[30];','meter','r{}',1,'r{}');\n".format(52+i, i, i, i, i, i)
+        setup += "INSERT INTO tbdefalarmas VALUES({},'$(meter.r{})>250','$(meter.r{})<240','alarm{}','EMAIL[7];EMAIL[30];','','meter','r{}',1,'r{}');\n".format(52+i, i, i, i, i, i)
     subprocess.run([CLIENT, '--no-defaults', '--host=127.0.0.1', '--port=33077', '-u', 'root'], input=setup, text=True, check=True)
     (base / 'run').mkdir()
     (base / 'html').mkdir()
@@ -99,7 +99,10 @@ habilitar_acceso_externo=0
 periodo_muestreo_tbejecutar=1
 periodo_muestreo_tbcambios=1
 periodo_revision_alarmas=0.1
-smtp_from=sender@example.invalid
+smtp_attempts=0,4
+smtp_ttl=12
+smtp_from=Automonitor
+smtp_ca_file=../cert.pem
 smtp_usuario={}
 smtp_pass={}
 smtp_servidor=smtps://127.0.0.1:{}
@@ -112,22 +115,27 @@ smtp_servidor=smtps://127.0.0.1:{}
         with output_path.open('w') as output:
             process = subprocess.Popen([str(BINARY)], cwd=base / 'run', stdout=output, stderr=subprocess.STDOUT)
             deadline = time.monotonic() + 20
-            while time.monotonic() < deadline and process.poll() is None and len(smtp.messages) < 6:
+            while time.monotonic() < deadline and process.poll() is None and len(smtp.messages) < 7:
                 time.sleep(.05)
             assert process.poll() is None, output_path.read_text()
-            assert len(smtp.messages) == 6, output_path.read_text()
-            assert len(smtp.auth_payloads) == 6
+            assert len(smtp.messages) == 7, output_path.read_text()
+            assert len(smtp.auth_payloads) == 7
             for token in smtp.auth_payloads:
                 assert base64.b64decode(token).split(b'\0') == [b'', username.encode(), password.encode()]
-            expected_recipients = {b'RCPT TO:<alarm7@example.invalid>': 3, b'RCPT TO:<alarm30@example.invalid>': 3}
+            expected_recipients = {b'RCPT TO:<alarm7@example.invalid>': 4, b'RCPT TO:<alarm30@example.invalid>': 3}
             for recipient, count in expected_recipients.items():
                 assert smtp.envelopes.count(recipient) == count, smtp.envelopes
+            assert b'Restablecida' in smtp.messages[-1], smtp.messages[-1]
+            assert b'280.00' in smtp.messages[-1]
+            assert b'Restablecida' not in smtp.messages[0]
+            assert b'Alarma desactivada' not in b''.join(smtp.messages)
             # Several alarm evaluations later, accepted messages must not repeat.
             time.sleep(.5)
-            assert len(smtp.messages) == 6
+            assert len(smtp.messages) == 7
             process.send_signal(signal.SIGTERM)
             assert process.wait(timeout=10) == 0, output_path.read_text()
         logs = output_path.read_text()
+        assert (base / 'log' / 'smtp.log').read_text().count('aceptado por el servidor') == 6
         assert logs.count('aceptado por el servidor') == 6, logs
         assert 'smtp=535' not in logs and 'FOREIGN KEY' not in logs, logs
         assert password not in logs and username not in logs

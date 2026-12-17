@@ -8,6 +8,7 @@
 #ifndef CLS_DEFALARMAS
 #define CLS_DEFALARMAS
 
+#include <set>
 #include <atomic>
 #include <memory>
 #include "cls_equipos.h"
@@ -41,6 +42,9 @@ class cls_defalarmas {
     bool reconocida;
     bool ejecutado_activar_cmd;
     bool ejecutado_desactivar_cmd;
+    // Destinos ya aceptados cuando faltan otros registros del directorio.
+    std::set<int> submitted_mail;
+    bool pending_activation = false;
     bool ejecutado_activar_email;
     std::shared_ptr<std::atomic<bool>> restored;
     bool ejecutado_desactivar_email;

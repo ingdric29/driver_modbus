@@ -85,6 +85,14 @@ class Server:
                         if data_mode:
                             if line == b'.':
                                 self.messages.append(b'\r\n'.join(message))
+                                if self.reject_data == 'disconnect':
+                                    finished = True
+                                    break
+                                if self.reject_data == 'once':
+                                    self.reject_data = False
+                                    connection.sendall(b'451 busy\r\n')
+                                    data_mode = False
+                                    continue
                                 connection.sendall(b'554 fixture rejected\r\n' if self.reject_data else b'250 queued fixture\r\n')
                                 data_mode = False
                             else:

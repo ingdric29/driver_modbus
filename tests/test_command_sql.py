@@ -228,6 +228,7 @@ periodo_revision_alarmas=0.1
 smtp_from=sender@example.invalid
 smtp_usuario=fixture-user
 smtp_pass=fixture-secret
+smtp_ca_file=../cert.pem
 smtp_servidor=smtps://127.0.0.1:{smtp.port}
 ''')
         output = (base / 'driver.log').open('w')

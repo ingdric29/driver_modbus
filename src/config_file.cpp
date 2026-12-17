@@ -118,10 +118,10 @@ int loadconfigdb() {
         long offset;
         for (;;) {
             if (!(times >> offset) || (mail.schedule.empty() ? offset != 0 : offset <= mail.schedule.back()) ||
-                offset >= mail.ttl || mail.schedule.size() >= 20) {
+                offset >= 86400 || mail.schedule.size() >= 20) {
                 imprimir_mensaje("SMTP: calendario inválido, se usará el predeterminado", rojo);
                 mail.schedule = {0, 30, 120, 300, 600};
-                mail.ttl = 900;
+
                 break;
             }
             mail.schedule.push_back(offset);
@@ -129,6 +129,9 @@ int loadconfigdb() {
             if (times.eof()) break;
             if (times.get() != ',') times.setstate(std::ios::failbit);
         }
+
+        while (mail.schedule.back() >= mail.ttl)
+            mail.schedule.pop_back();
 
         GLOBAL_direccionip_dns = reader.Get(*sectionsIt, "direccionip_dns", "1.0.0.1");
 

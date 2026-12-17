@@ -46,7 +46,10 @@ int cls_defalarmas::ejecutar_accion(const string &accionstr, bool alarmaactivada
     }
     const bool send_mail = alarmaactivada ? !ejecutado_activar_email : !ejecutado_desactivar_email;
     string event_date, value, unit;
-    std::set<int> recipients;
+    if (pending_activation != alarmaactivada) {
+        submitted_mail.clear();
+        pending_activation = alarmaactivada;
+    }
     try {
         for (std::vector<std::string>::size_type i = 0; i < vector_accion.size(); i++) {
             ordenencontrada = false;
@@ -100,7 +103,7 @@ int cls_defalarmas::ejecutar_accion(const string &accionstr, bool alarmaactivada
                         indicestr = accion1.substr(inicio + 6, fin - inicio - 6);
                         indice = email_buscarid(cast_string_to_int(indicestr));
                         if (emaillist && (indice >= 0) && (indice < GLOBAL_contador_directorio)) {
-                            if (!send_mail || !recipients.insert(indice).second)
+                            if (!send_mail || submitted_mail.count(emaillist[indice].id))
                                 continue;
                             if (event_date.empty()) {
                                 event_date = fecha_para_emails_local();
@@ -127,7 +130,11 @@ int cls_defalarmas::ejecutar_accion(const string &accionstr, bool alarmaactivada
                             notification.mensaje2 = descripcion;
                             notification.mensaje3 = value;
                             notification.mensaje4 = unit;
-                            res_email = notification.enviar();
+                            const int status = notification.enviar();
+                            if (status == 0)
+                                submitted_mail.insert(notification.id);
+                            else
+                                res_email = status;
                         } else {
                             res_email = -1;
                             imprimir_mensaje("No configured EMAIL recipient for ID " + indicestr,
@@ -178,6 +185,8 @@ int cls_defalarmas::ejecutar_accion(const string &accionstr, bool alarmaactivada
             }
         }
 
+        if (res_email == 0)
+            submitted_mail.clear();
         if (alarmaactivada == true) {
             ejecutado_desactivar_email = false;
             ejecutado_desactivar_cmd = false;

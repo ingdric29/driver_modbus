@@ -282,6 +282,18 @@ void alarm_directory_test() {
         assert(pending.evaluarcompleto() == 1); // Accepted notification is not sent again.
     }
     assert(test_email::deliveries.size() == before_retry + 6);
+    cls_defalarmas partial = alarm;
+    partial.accionactivar = "EMAIL[7];EMAIL[7];EMAIL[8];";
+    partial.acciondesactivar.clear();
+    partial.ejecutado_desactivar_bd = true;
+    partial.evaluarcompleto();
+    partial.evaluarcompleto();
+    assert(test_email::deliveries.size() == before_retry + 7);
+    assert(!test_email::deliveries.back().restored->load());
+    tag.clsvalorfloat = 220; tag.clsvalor = 220;
+    partial.evaluarcompleto();
+    assert(test_email::deliveries.back().restored->load());
+    assert(test_email::deliveries.size() == before_retry + 7);
     delete[] emaillist; emaillist = nullptr;
     GLOBAL_contador_directorio = 0;
 }

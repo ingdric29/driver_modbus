@@ -23,7 +23,10 @@ std::thread consumer;
 constexpr size_t capacity = 512;
 
 void record(const Job &job, const std::string &message) {
-    email_log.registrarError("SMTP: " + job.destination.context + " " + message);
+    auto context = job.destination.context.substr(0, 256);
+    for (char &c : context)
+        if (static_cast<unsigned char>(c) < 32 || c == 127) c = ' ';
+    email_log.registrarError("SMTP: " + context + " " + message);
 }
 
 void consume() {

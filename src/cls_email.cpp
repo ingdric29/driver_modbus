@@ -2,11 +2,12 @@
  * Archivo: cls_email.cpp
  * Descripción: Prepara y envía notificaciones por SMTP mediante libcurl.
  * Necesita: Origen y destino, configuración SMTP autorizada y plantilla HTML.
- * Retornos: Código CURL convertido a int en el envío: 0 para aceptación del transporte, distinto
- * de 0 ante fallo.
+ * Retornos: 0 cuando la cola asume la acción, incluso si registra un descarte.
  */
 
 #include "include/cls_email.h" //Ubicacion de la cabecera cambiada
+
+#include "include/smtp_queue.h"
 
 using namespace std;
 
@@ -18,12 +19,11 @@ using namespace std;
 cls_email::cls_email() : id(0) {}
 
 extern struct storigen GLOBAL_email_origen;
-#include "include/smtp_queue.h"
 
 /**
  * Prepara el destino y utiliza el origen SMTP global.
  * Parámetros: ninguno; utiliza el contexto descrito en el encabezado.
- * Retorno: Código CURL: 0 si el transporte acepta el mensaje; distinto de 0 ante fallo.
+ * Retorno: Estado de la acción. La aceptación SMTP se registra por separado.
  */
 int cls_email::enviar() {
 

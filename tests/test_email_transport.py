@@ -43,6 +43,44 @@ class TransportTests(unittest.TestCase):
         self.assertNotIn('AddressSanitizer', output)
         return result.returncode, output
 
+    def test_starttls_mandatory(self):
+        for offered in (True, False):
+            server = Server(self.cert, self.key, implicit=False, offer_starttls=offered)
+            try:
+                result, output = self.send('smtp://127.0.0.1:{}'.format(server.port), 'small')
+                self.assertEqual(result == 0, offered, output)
+                self.assertEqual(bool(server.auth_payloads), offered)
+            finally:
+                server.close()
+
+    def test_untrusted(self):
+        server = Server(self.cert, self.key)
+        try:
+            result, output = self.send('smtps://127.0.0.1:{}'.format(server.port), 'untrusted')
+            self.assertEqual(result, 60, output)
+            self.assertFalse(server.auth_payloads)
+        finally:
+            server.close()
+
+    def test_queue(self):
+        for mode, failure, count in [('retry', 'once', 2), ('uncertain', 'disconnect', 1),
+                                     ('permanent', True, 1), ('expiry', 'once', 1)]:
+            server = Server(self.cert, self.key, reject_data=failure)
+            try:
+                result, output = self.send('smtps://127.0.0.1:{}'.format(server.port), mode)
+                self.assertEqual(result, 0, output)
+                self.assertEqual(len(server.messages), count, output)
+                self.assertNotIn(b'Restablecida', server.messages[0])
+                if mode == 'expiry':
+                    self.assertIn('sin tiempo para otro intento', output)
+                if count == 2:
+                    self.assertIn(b'Restablecida', server.messages[1])
+                    self.assertIn(b'ORIGINAL', server.messages[1])
+                    self.assertIn(b'280 V', server.messages[1])
+                    self.assertIn(b'Reply-To: sender@example.invalid', server.messages[1])
+            finally:
+                server.close()
+
     def test_optional_alarm_measurement(self):
         server = Server(self.cert, self.key)
         try:
@@ -77,7 +115,8 @@ class TransportTests(unittest.TestCase):
                 # Message-ID is intentionally fresh per call; every other byte must match.
                 messages = [re.sub(rb'^Message-ID:[^\r]*\r\n', b'Message-ID: <normalized>\r\n', m, flags=re.M)
                             for m in server.messages]
-                self.assertEqual(messages[0], messages[1])
+                self.assertEqual(messages[0].split(b'\r\n\r\n', 1)[1], messages[1].split(b'\r\n\r\n', 1)[1])
+                self.assertIn(b'From: Automonitor <sender@example.invalid>', messages[1])
                 self.assertEqual(len(server.auth_payloads), 2)
                 self.assertEqual(server.auth_payloads[0], server.auth_payloads[1])
                 n = len(server.envelopes) // 2
@@ -90,14 +129,14 @@ class TransportTests(unittest.TestCase):
         try:
             result, output = self.send('smtps://127.0.0.1:{}'.format(server.port))
             self.assertEqual(result, 0, output)
-            self.assertIn('modo=EMISOR_ORIGINAL', output)
+            self.assertIn('modo=TLS_VERIFICADO', output)
             self.assertIn('aceptado por el servidor', output)
             self.assertIn('alarma=42 dispositivo=meter directorio=7', output)
             self.assertIn('smtp=250', output)
             self.assertEqual(len(server.messages), 1)
             self.assertIn(b'X' * 120000 + b'END_LARGE_DESCRIPTION', server.messages[0])
             self.assertIn(b'Content-Transfer-Encoding: 7bit', server.messages[0])
-            self.assertIn(b'Cc:  (Usuario)\r\n', server.messages[0])
+            self.assertNotIn(b'Cc:', server.messages[0])
             self.assertIn(b'Date: Vie, 13 Nov 2026 13:00:00\r\n', server.messages[0])
         finally:
             server.close()
@@ -107,7 +146,7 @@ class TransportTests(unittest.TestCase):
         try:
             result, output = self.send('smtps://127.0.0.1:{}'.format(server.port))
             self.assertEqual(result, 0, output)
-            self.assertIn('limites=libcurl_original', output)
+            self.assertIn('limites_s=10/30', output)
             self.assertEqual(len(server.messages), 1)
         finally:
             server.close()

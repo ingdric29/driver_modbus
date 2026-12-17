@@ -100,6 +100,7 @@ periodo_muestreo_tbcambios=1
 periodo_revision_alarmas=0.1
 smtp_servidor=smtp://127.0.0.1:{unused_smtp.getsockname()[1]}
 smtp_usuario=
+smtp_from=sender@example.invalid
 smtp_pass=
 """)
     peer = threading.Thread(target=serve, args=(listener,), daemon=True)

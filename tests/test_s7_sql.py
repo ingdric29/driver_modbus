@@ -108,7 +108,7 @@ periodo_muestreo_tbcambios=1
                 'periodo_minimo_escritura_tbvalores='+('5' if SAMPLING_LEGACY else '0.5'))+'\nperiodo_lectura_general=0.1\n')
         if ALARMS:
             with (base/'configdb.cfg').open('a') as cfg:
-                cfg.write(f"\nperiodo_revision_alarmas=0.1\nGLOBAL_periodo_revision_eventos=1\nsmtp_from=sender@example.invalid\nsmtp_usuario=fixture-user\nsmtp_pass=fixture-secret\nsmtp_servidor=smtps://127.0.0.1:{smtp.port}\n")
+                cfg.write(f"\nperiodo_revision_alarmas=0.1\nGLOBAL_periodo_revision_eventos=1\nsmtp_from=sender@example.invalid\nsmtp_usuario=fixture-user\nsmtp_pass=fixture-secret\nsmtp_ca_file=../cert.pem\nsmtp_servidor=smtps://127.0.0.1:{smtp.port}\n")
             (base/'html').mkdir()
             (base/'html/plantilla_emails.html').write_bytes((root/'html/plantilla_emails.html').read_bytes())
         output=open(base/'driver.log','w')
