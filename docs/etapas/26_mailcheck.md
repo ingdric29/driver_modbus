@@ -14,3 +14,5 @@ Las pruebas requieren servidores locales, certificados temporales y datos fictic
 ## 2. Implementa diagnóstico SMTP con TLS y confirmación de autenticación
 
 ## 3. Aísla la configuración temporal y protege las credenciales SMTP
+
+## 4. Añade menú, argumentos, comparación concurrente y estadísticas de conectividad

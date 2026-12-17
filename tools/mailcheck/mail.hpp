@@ -22,3 +22,10 @@ void identity(Settings &, const string &);
 void password(Settings &);
 void validate(const Settings &, const string &);
 string root();
+struct Report {
+    string host, mode;
+    std::vector<Result> rows;
+    int status = 0;
+};
+void display(const Report &, bool);
+void save(const Report &, string, string);
