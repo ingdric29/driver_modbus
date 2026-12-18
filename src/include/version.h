@@ -8,7 +8,7 @@
 #ifndef AUTOMONITOR_VERSION_H
 #define AUTOMONITOR_VERSION_H
 // Single source of the product version (monitor protocol version is separate).
-#define AUTOMONITOR_VERSION "1.4.1"
+#define AUTOMONITOR_VERSION "1.4.2"
 #ifndef AUTOMONITOR_COMMIT
 #define AUTOMONITOR_COMMIT "unknown"
 #endif

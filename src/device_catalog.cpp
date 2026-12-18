@@ -5,6 +5,7 @@
  * Retornos: 1 si termina la carga; -1 ante error. Actualiza arreglos y contadores globales.
  */
 
+#include <limits>
 #include "include/driver_services.h"
 #include "include/conversiones.h"
 #include "include/repository_support.h"
@@ -67,10 +68,14 @@ int actualizar_leer_equipo(GLOBAL_enum_protocolo protocoloenum) {
         res.reset(stmt->executeQuery(query.c_str()));
         const bool optional_read_period = has_sampling_column(*res);
 
-        while (res->next() && (ind < 512)) {
-            cuenta = cuenta + 1;
-            ind++;
+        // Connector/C++ devuelve un resultado almacenado. Dimensionar y leer
+        // la misma consulta evita discrepancias si el catálogo cambia en SQL.
+        const size_t rows = res->rowsCount();
+        if (rows > static_cast<size_t>(std::numeric_limits<int>::max() - 2)) {
+            logger_loadconfig.registrarError("Catálogo fuera del rango de índices admitido");
+            return -1;
         }
+        cuenta = static_cast<int>(rows);
 
         switch (protocoloenum) {
         case MBTCP:
@@ -100,14 +105,14 @@ int actualizar_leer_equipo(GLOBAL_enum_protocolo protocoloenum) {
             break;
         }
 
-        res.reset(stmt->executeQuery(query.c_str()));
-
         switch (protocoloenum) {
 
         case MBTCP:
             ind = 0;
             equipo_mbtcp[0].protocolo = "MBTCP";
-            while (res->next() && (ind < 512)) {
+            while (res->next()) {
+                if (ind >= cuenta)
+                    return -1;
                 id = res->getInt("id"); //
                 equipo_mbtcp[ind].id = id;
                 equipo_mbtcp[ind].nombre = res->getString("nombre");                    //
@@ -164,7 +169,9 @@ int actualizar_leer_equipo(GLOBAL_enum_protocolo protocoloenum) {
         case MBSERIAL:
             ind = 0;
             equipo_mbserial[0].protocolo = "MBSERIAL";
-            while (res->next() && (ind < 512)) {
+            while (res->next()) {
+                if (ind >= cuenta)
+                    return -1;
                 id = res->getInt("id"); //
                 equipo_mbserial[ind].id = id;
                 cadena = res->getString("nombre");
@@ -220,7 +227,9 @@ int actualizar_leer_equipo(GLOBAL_enum_protocolo protocoloenum) {
         case RS232:
             ind = 0;
             equipo_rs232[0].protocolo = "RS232";
-            while (res->next() && (ind < 512)) {
+            while (res->next()) {
+                if (ind >= cuenta)
+                    return -1;
                 id = res->getInt("id"); //
                 equipo_rs232[ind].id = id;
                 cadena = res->getString("nombre");
@@ -266,6 +275,10 @@ int actualizar_leer_equipo(GLOBAL_enum_protocolo protocoloenum) {
         }
 
         int cantidaddispo = ind;
+        if (ind != cuenta) {
+            logger_loadconfig.registrarError("Carga incompleta del catálogo");
+            return -1;
+        }
         switch (protocoloenum) {
         case MBTCP:
             for (int i = 0; i < cantidaddispo; i++) {

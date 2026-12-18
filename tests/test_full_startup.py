@@ -24,6 +24,8 @@ import tempfile
 import threading
 import time
 
+size = int(os.environ.get("CATALOG_TAGS", "159"))
+assert 159 <= size <= 10000
 binary = pathlib.Path(sys.argv[1]).resolve(strict=True)
 client = os.environ.get("MARIADB_CLIENT") or shutil.which("mariadb") or shutil.which("mysql")
 assert client, "MariaDB client required for the optional startup fixture"
@@ -80,7 +82,7 @@ with socket.socket() as listener, socket.socket() as unused_smtp, tempfile.Tempo
     fixture = pathlib.Path(__file__).with_name("fixtures") / "startup_alarm.sql"
     setup = fixture.read_text()
     setup += "INSERT INTO qrytablacom (id,registro,tag,puerto) VALUES " + ",".join(
-        f"({i + 1},{i},'r{i}',{port})" for i in range(159)
+        f"({i + 1},{i},'r{i}',{port})" for i in range(size)
     ) + ";\n"
     subprocess.run([client, "--no-defaults", "--host=127.0.0.1", "--port=33077", "-u", "root"], input=setup, text=True, check=True)
     base = pathlib.Path(directory)
@@ -122,21 +124,21 @@ smtp_pass=
             deadline = time.monotonic() + 5
             while time.monotonic() < deadline:
                 snapshot = viewer.fetch(monitor_path)
-                if snapshot['devices'] and snapshot['devices'][0]['status'] == 'ONLINE' and snapshot['sql']['status'] == 'OK':
+                if snapshot['devices'] and snapshot['devices'][0]['fresh_tags'] == size and snapshot['devices'][0]['status'] == 'ONLINE' and snapshot['sql']['status'] == 'OK':
                     break
                 time.sleep(.1)
             assert snapshot['pid'] == process.pid and snapshot['phase'] == 'EJECUTANDO', snapshot
             assert len(snapshot['devices']) == 1, snapshot
             device = snapshot['devices'][0]
             assert device['name'] == 'meter' and device['status'] == 'ONLINE', device
-            assert len(device['tags']) == 159 and device['fresh_tags'] == 159, device
+            assert len(device['tags']) == size and device['fresh_tags'] == size, device
             assert all(t["read_period_source"] == "legacy" for t in device["tags"])
             assert all(float(tag['value']) == 280 and tag['period_s'] == .1 for tag in device['tags']), device
             assert snapshot['sql']['status'] == 'OK' and snapshot['sql']['operations_ok'] > 0, snapshot['sql']
             assert snapshot['alarms_active'] == 1 and snapshot['alarms_unknown'] == 0, snapshot
             assert any(event['component'] == 'CORREO' for event in snapshot['events']), snapshot['events']
             text_view = subprocess.check_output([sys.executable, str(viewer_path), '--socket', str(monitor_path), '--once', '--device', 'meter'], text=True)
-            assert 'r158 = 280.000000 V' in text_view and 'periodo 0.1s' in text_view, text_view
+            assert f'r{size-1} = 280.000000 V' in text_view and 'periodo 0.1s' in text_view, text_view
             # Concurrent viewers only inspect snapshots; acquisition continues after every client exits.
             clients = [subprocess.Popen([sys.executable, str(viewer_path), '--socket', str(monitor_path), '--json'], stdout=subprocess.PIPE) for _ in range(3)]
             for child in clients:
@@ -154,18 +156,19 @@ smtp_pass=
                     break
                 time.sleep(.1)
             assert snapshot['generation'] > generation and snapshot['devices'][0]['status'] == 'ONLINE', snapshot
+            assert len(snapshot["devices"][0]["tags"]) == size
             process.send_signal(signal.SIGTERM)
             assert process.wait(timeout=10) == 0, output_path.read_text()
             assert not monitor_path.exists(), 'socket must be removed on shutdown'
         text = output_path.read_text()
-        assert any(line.split() == ["Tags", "Modbus", "TCP", "159"] for line in text.splitlines())
+        assert any(line.split() == ["Tags", "Modbus", "TCP", str(size)] for line in text.splitlines())
         assert "[ OK ] Trabajadores iniciados." in text
         assert "[ METRICAS ] Totales desde el inicio" in text
         assert "METRICS reads=" not in text
         assert "METRICS reads=" in (base / "log" / "devlog.log").read_text()
         assert "FOREIGN KEY" not in text, text
         assert "AddressSanitizer" not in text and "runtime error:" not in text, text
-        print("PASS full startup: 159 TCP tags, live monitor/CLI, concurrent viewers, catalog reload, EMAIL[7] and controlled shutdown; no SMTP delivery")
+        print(f"PASS full startup: {size} TCP tags, live monitor/CLI, concurrent viewers, catalog reload, EMAIL[7] and controlled shutdown; no SMTP delivery")
     finally:
         if process is not None and process.poll() is None:
             process.send_signal(signal.SIGTERM)
