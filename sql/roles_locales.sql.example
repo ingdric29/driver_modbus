@@ -1,0 +1,24 @@
+-- Plantilla MariaDB. Sustituir BD_LOCAL, revisar tablas y probar en banco.
+-- Usar nombres de roles nuevos por instalación. No se crean cuentas ni se activan roles.
+CREATE ROLE am_driver_local;
+CREATE ROLE am_web_consulta;
+GRANT SELECT ON `BD_LOCAL`.qrytablacom TO am_driver_local;
+GRANT SELECT ON `BD_LOCAL`.tbdispositivos TO am_driver_local;
+GRANT SELECT ON `BD_LOCAL`.tbcambios TO am_driver_local;
+GRANT SELECT ON `BD_LOCAL`.tbdefalarmas TO am_driver_local;
+GRANT SELECT ON `BD_LOCAL`.tbdefeventos TO am_driver_local;
+GRANT SELECT ON `BD_LOCAL`.tbdirectorio TO am_driver_local;
+GRANT SELECT ON `BD_LOCAL`.tbsms TO am_driver_local;
+GRANT SELECT, UPDATE (cmd_datetime) ON `BD_LOCAL`.tbcmd TO am_driver_local;
+GRANT SELECT, UPDATE (ejecutar_tbcmd, tiempo_tbcmd, tiempo_segundos) ON `BD_LOCAL`.tbejecutar TO am_driver_local;
+GRANT SELECT, INSERT, UPDATE ON `BD_LOCAL`.tbdispositivos_sta TO am_driver_local;
+GRANT SELECT, INSERT, UPDATE ON `BD_LOCAL`.tbinstantaneos TO am_driver_local;
+GRANT SELECT, INSERT, DELETE ON `BD_LOCAL`.tbvalores TO am_driver_local;
+GRANT SELECT, INSERT ON `BD_LOCAL`.tbhistoalarmas TO am_driver_local;
+-- Según esquema, Siemens y eventos:
+-- GRANT SELECT ON `BD_LOCAL`.tbregistros TO am_driver_local;
+-- GRANT SELECT, INSERT ON `BD_LOCAL`.tbhistoeventos TO am_driver_local;
+-- Solo consulta. La autorización de órdenes PHP requiere revisar la aplicación.
+GRANT SELECT ON `BD_LOCAL`.tbinstantaneos TO am_web_consulta;
+GRANT SELECT ON `BD_LOCAL`.tbvalores TO am_web_consulta;
+GRANT SELECT ON `BD_LOCAL`.tbhistoalarmas TO am_web_consulta;
