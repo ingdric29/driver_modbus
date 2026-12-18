@@ -130,6 +130,7 @@ smtp_pass=
             device = snapshot['devices'][0]
             assert device['name'] == 'meter' and device['status'] == 'ONLINE', device
             assert len(device['tags']) == 159 and device['fresh_tags'] == 159, device
+            assert all(t["read_period_source"] == "legacy" for t in device["tags"])
             assert all(float(tag['value']) == 280 and tag['period_s'] == .1 for tag in device['tags']), device
             assert snapshot['sql']['status'] == 'OK' and snapshot['sql']['operations_ok'] > 0, snapshot['sql']
             assert snapshot['alarms_active'] == 1 and snapshot['alarms_unknown'] == 0, snapshot
