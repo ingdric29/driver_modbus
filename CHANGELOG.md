@@ -4,6 +4,12 @@ Este historial distingue funciones disponibles de propuestas pendientes.
 La versión de producto sigue el formato MAYOR.MENOR.PARCHE. La versión 1 del
 protocolo JSON del monitor es independiente de la versión del producto.
 
+## Driver 1.4.2 en validación
+
+- INI privado y credenciales SQL explícitas. Revisar la [transición](docs/validacion-1.4.2.md) antes de actualizar.
+- Catálogos Modbus TCP, RTU y RS232 dimensionados por consulta sin recorte a 512.
+- [Separación opcional de roles MariaDB](docs/mariadb-roles.md).
+
 ## Driver 1.4.1
 
 - Separa el envío SMTP del procesamiento de alarmas, con calendario configurable,

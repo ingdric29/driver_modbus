@@ -6,7 +6,7 @@
 [Informe de jornada — 17 de diciembre de 2026](docs/registro_2026-12-17.md) ·
 [Informe de jornada — 17 de noviembre de 2026](docs/registro_2026-11-17.md).
 
-**Versión 1.4.1** · [Informe SMTP](docs/smtp-v1.4.1.md) · [Validación en Raspberry](docs/validacion-raspberry-v1.4.1.md). Ver [CHANGELOG.md](CHANGELOG.md).
+**Versión 1.4.2 en validación** · [Cambios y pruebas](docs/validacion-1.4.2.md) · [Roles MariaDB](docs/mariadb-roles.md) · [Informe SMTP](docs/smtp-v1.4.1.md) · [Validación en Raspberry](docs/validacion-raspberry-v1.4.1.md). Ver [CHANGELOG.md](CHANGELOG.md).
 
 Driver C++ para adquisición de variables industriales, evaluación de alarmas y
 registro de datos. Soporta Siemens S7, Modbus TCP, Modbus RTU y lectura serie RS232; utiliza
@@ -49,72 +49,34 @@ mixtas con Modbus: [alcance y configuración](docs/siemens_s7.md#alarmas-y-event
 | Rama | Uso y diferencias |
 |---|---|
 | `main` | Versión histórica. Compila hacia `bin/automonitorv1`; incluye binarios y objetos ARM64 versionados. No incluye `automonitorctl` ni la suite de pruebas de la rama mejorada. |
-| `automonitor-driver-V1.4.1` | Desarrollo mejorado: ejecutables en `bin` y objetos en `.build`, monitor SSH, reutilización de conexiones Modbus, agrupación de registros compatibles, métricas, pruebas y correcciones del emisor de correo. |
+| `automonitor-driver-V1.4.2` | Desarrollo mejorado: ejecutables en `bin` y objetos en `.build`, monitor SSH, reutilización de conexiones Modbus, agrupación de registros compatibles, métricas, pruebas y correcciones del emisor de correo. |
 
 Los comandos de `bin`, monitor y pruebas de este documento corresponden a
-`automonitor-driver-V1.4.1`. No están disponibles en `main` sin incorporar esos
-cambios. Antes de cambiar de rama, conserva cualquier modificación local:
-
-```bash
-git status --short
-git branch --show-current
-# Solo con el trabajo local guardado:
-git switch automonitor-driver-V1.4.1
-```
+`automonitor-driver-V1.4.2`. No están disponibles en `main` sin incorporar esos
+cambios. **Atención.** La rama 1.4.2 deja de seguir configdb.cfg. Cambiar de rama
+en un checkout antiguo puede eliminar el archivo versionado. No cambiar
+de rama sobre la instalación operativa.
 
 ## Guía paso a paso en Raspberry: instalación, pruebas y arranque
 
-Esta guía corresponde a `automonitor-driver-V1.4.1`. Ejecutar cada paso en orden;
-si un comando falla, detenerse y revisar su salida antes de continuar.
-
 ### 1. Preparar la instalación o actualizar una existente
 
-En una instalación existente, detener primero la instancia del driver mediante
-su mecanismo habitual. Si está en primer plano, usar Ctrl+C. Detener también el
-servicio de autoinicio para que no vuelva a lanzarlo durante las
-pruebas. No iniciar una segunda instancia sobre los mismos equipos.
-
-Respaldar la configuración local antes de actualizar:
+Para actualizar, conservar la carpeta anterior y respaldar el INI en un
+directorio privado externo al repositorio. Verificar la copia antes de seguir.
+Usar una carpeta nueva y vacía incluso si existe una instalación previa.
 
 ```bash
-cd ~/driver_modbus
-cp -p configdb.cfg "$HOME/configdb.cfg.backup-$(date +%Y%m%d-%H%M%S)"
-git status --short
-git fetch origin --tags
-git switch automonitor-driver-V1.4.1
-git pull --ff-only origin automonitor-driver-V1.4.1
+git clone --branch automonitor-driver-V1.4.2 --single-branch \
+  https://github.com/ingdric29/driver_modbus.git ~/driver_modbus_v142
+cd ~/driver_modbus_v142
 ```
 
-Si Git informa cambios incompatibles o conflictos, detenerse y conservarlos.
-No usar `reset --hard`, forzar el cambio de rama ni descartar `configdb.cfg`.
-El archivo local contiene el servidor SMTP que funciona y los ajustes del sitio.
-La copia de seguridad contiene credenciales: conservarla privada.
-
-Para una instalación nueva, instalar Git si hace falta y clonar la rama:
-
-```bash
-sudo apt-get update
-sudo apt-get install -y git
-git clone --branch automonitor-driver-V1.4.1 \
-  https://github.com/ingdric29/driver_modbus.git ~/driver_modbus
-cd ~/driver_modbus
-```
-
-Preparar `configdb.cfg` con los valores autorizados de la instalación y disponer
-del esquema de datos compatible y la plantilla HTML antes del arranque real.
-No asumir que las credenciales o destinos versionados sirven para otro sitio.
-
-Comprobar qué revisión se descargó:
-
-```bash
-git branch --show-current
-git log -1 --oneline
-git describe --tags --always
-```
-
-La etiqueta `v1.2.0` identifica el commit de entrega `73c468c`. La punta de la
-rama puede incluir documentación o correcciones posteriores; en ese caso
-`git describe` puede mostrar `v1.2.0-N-gHASH`, sin indicar un error.
+En una instalación nueva copiar configdb.cfg.example como configdb.cfg
+con permisos 600 y completar con valores del sitio. En una actualización
+usar una copia privada del INI autorizado y revisar [la transición](docs/validacion-1.4.2.md).
+Para pruebas usar exclusivamente el entorno de banco. No iniciar una segunda
+instancia contra los mismos equipos. En los siguientes pasos adaptar la ruta
+del repositorio a la nueva carpeta.
 
 ### 2. Instalar dependencias
 
@@ -146,7 +108,7 @@ Solo si termina correctamente, comprobar la identificación y ejecutar la suite:
 make test
 ```
 
-En esta entrega ambos deben mostrar la versión de producto `1.4.1`; el driver
+En esta entrega ambos deben mostrar la versión de producto `1.4.2`; el driver
 muestra también commit y fecha UTC de compilación. Compilar como usuario normal,
 sin `sudo make`. La suite usa servidores locales y pseudoterminales: valida
 software, pero no sustituye las pruebas con equipos físicos.
