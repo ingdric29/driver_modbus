@@ -145,6 +145,16 @@ smtp_pass=
                 data, _ = child.communicate(timeout=4)
                 assert child.returncode == 0 and json.loads(data)['pid'] == process.pid
             assert process.poll() is None
+            # El monitor puede estar actualizado antes de que SQL termine el primer ciclo.
+            deadline = time.monotonic() + 15
+            while True:
+                stored = int(subprocess.check_output([
+                    client, "--no-defaults", "--host=127.0.0.1", "--port=33077", "-uroot", "-N",
+                    "-e", "SELECT COUNT(DISTINCT tag) FROM driver_startup_fixture.tbinstantaneos"]))
+                if stored == size:
+                    break
+                assert time.monotonic() < deadline, (stored, size)
+                time.sleep(.25)
             generation = snapshot['generation']
             # Reload through the existing configuration mechanism, retaining the monitor endpoint.
             subprocess.run([client, '--no-defaults', '--host=127.0.0.1', '--port=33077', '-u', 'root',
