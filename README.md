@@ -1,5 +1,7 @@
 # AutoMonitor Driver — Adquisición industrial multiprotocolo
 
+[Auditoría de diseño y seguridad V1.4.1](docs/auditoria-v1.4.1.md) · [Plan propuesto V1.4.2](docs/plan-v1.4.2.md)
+
 [Manual de MailCheck 1.0.0](docs/mailcheck.md) ·
 [Informe de jornada — 17 de diciembre de 2026](docs/registro_2026-12-17.md) ·
 [Informe de jornada — 17 de noviembre de 2026](docs/registro_2026-11-17.md).
