@@ -52,3 +52,10 @@ habilitar_acceso_externo=0
         for rejected in ("Ambas claves invalidas", "Invalid license key format", "License not activated"):
             assert rejected not in output, (label, output)
         print(f"PASS startup without license: {label} (expected database unavailable)")
+
+    for incomplete in (config.replace("db_clave=fixture-private-password", ""),
+                       config.replace("habilitar_acceso_externo=0", "habilitar_acceso_externo=1")):
+        (base / "configdb.cfg").write_text(incomplete)
+        result = subprocess.run([str(binary)], cwd=base / "run", capture_output=True, timeout=10)
+        assert result.returncode != 0 and b"faltan credenciales SQL" in result.stdout + result.stderr
+        assert b"fixture-private-password" not in result.stdout + result.stderr

@@ -13,3 +13,9 @@ __pycache__/
 # Executables and runtime distributions generated locally.
 /bin/
 /dist/
+
+# Configuración privada y respaldos
+configdb.cfg
+configdb.cfg.*
+!configdb.cfg.example
+configdb*.bak

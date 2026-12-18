@@ -1,0 +1,25 @@
+[DATABASE]
+# Copiar como configdb.cfg con permisos 600. Completar antes de iniciar.
+nombre_concentrador=EJEMPLO
+db_direccion=127.0.0.1
+db_puerto=3306
+db_nombre=automonitor
+db_usuario=
+db_clave=
+habilitar_acceso_externo=0
+dbext_direccion=
+dbext_puerto=3306
+dbext_nombre=
+dbext_usuario=
+dbext_clave=
+periodo_minimo_escritura_tbvalores=5
+periodo_minimo_escritura_tbvalores_ext=120
+# periodo_lectura_general=1
+smtp_from=Automonitor
+smtp_usuario=
+smtp_pass=
+smtp_servidor=
+smtp_attempts=0,30,120,300,600
+smtp_ttl=900
+smtp_connect_timeout=10
+smtp_timeout=30

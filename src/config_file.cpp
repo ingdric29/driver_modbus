@@ -33,6 +33,8 @@ int loadconfigdb() {
         return -1;
     }
 
+    // Un NUL no se puede representar en los valores C del lector INI.
+    const std::string missing(1, '\0');
     GLOBAL_periodo_lectura_general = 0;
     std::set<std::string> sections = reader.GetSections();
     for (std::set<std::string>::iterator sectionsIt = sections.begin();
@@ -40,8 +42,8 @@ int loadconfigdb() {
         GLOBAL_db_direccion = reader.Get(*sectionsIt, "db_direccion", "127.0.0.1");
         GLOBAL_db_nombre = reader.Get(*sectionsIt, "db_nombre", "dbdevlog");
         GLOBAL_db_puerto = reader.Get(*sectionsIt, "db_puerto", "3306");
-        GLOBAL_db_usuario = reader.Get(*sectionsIt, "db_usuario", "sigge");
-        GLOBAL_db_clave = reader.Get(*sectionsIt, "db_clave", "master3112");
+        GLOBAL_db_usuario = reader.Get(*sectionsIt, "db_usuario", "");
+        GLOBAL_db_clave = reader.Get(*sectionsIt, "db_clave", missing);
         GLOBAL_periodo_muestreo_tbejecutar =
             cast_string_to_double(reader.Get(*sectionsIt, "periodo_muestreo_tbejecutar", "10"));
         GLOBAL_periodo_muestreo_tbcambios =
@@ -50,8 +52,8 @@ int loadconfigdb() {
         GLOBAL_dbext_direccion = reader.Get(*sectionsIt, "dbext_direccion", "127.0.0.1");
         GLOBAL_dbext_nombre = reader.Get(*sectionsIt, "dbext_nombre", "dbdevlog");
         GLOBAL_dbext_puerto = reader.Get(*sectionsIt, "dbext_puerto", "3306");
-        GLOBAL_dbext_usuario = reader.Get(*sectionsIt, "dbext_usuario", "sigge");
-        GLOBAL_dbext_clave = reader.Get(*sectionsIt, "dbext_clave", "master3112");
+        GLOBAL_dbext_usuario = reader.Get(*sectionsIt, "dbext_usuario", "");
+        GLOBAL_dbext_clave = reader.Get(*sectionsIt, "dbext_clave", missing);
         GLOBAL_periodoext_muestreo_tbejecutar =
             cast_string_to_double(reader.Get(*sectionsIt, "periodoext_muestreo_tbejecutar", "5"));
 
@@ -156,6 +158,14 @@ int loadconfigdb() {
         GLOBAL_cantidadregistrossubir =
             cast_string_to_int(reader.Get(*sectionsIt, "cantidadregistrossubir", "500"));
     }
+
+    if (sections.empty() || GLOBAL_db_usuario.empty() || GLOBAL_db_clave == missing ||
+        (GLOBAL_habilitar_acceso_externo && (GLOBAL_dbext_usuario.empty() || GLOBAL_dbext_clave == missing))) {
+        logger_loadconfig.registrarError("ERROR: faltan credenciales SQL locales o externas habilitadas");
+        return -1;
+    }
+    if (GLOBAL_dbext_clave == missing)
+        GLOBAL_dbext_clave.clear();
 
     try {
         for (double period :
